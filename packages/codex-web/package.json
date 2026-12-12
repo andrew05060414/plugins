@@ -1,0 +1,17 @@
+{
+  "name": "@magpie-community/opencode-codex-web-auth",
+  "version": "0.1.0",
+  "description": "ChatGPT Web models through the local Codex Web GPT Responses bridge for Magpie and OpenCode",
+  "type": "module",
+  "main": "./opencode.mjs",
+  "exports": { ".": "./opencode2.mjs" },
+  "files": ["index.mjs", "opencode.mjs", "opencode2.mjs", "start-isolated.cmd", "README.md", "LICENSE"],
+  "keywords": ["magpie", "magpie-plugin", "opencode-plugin", "codex-web", "chatgpt"],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/magpie-community/plugins.git",
+    "directory": "packages/codex-web"
+  },
+  "magpie": { "name": "Codex Web GPT", "icon": "openai", "maxConcurrency": 1 }
+}
