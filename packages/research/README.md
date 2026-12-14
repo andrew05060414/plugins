@@ -15,7 +15,7 @@ A research run can outlast a tool call, so the first two return a job id at once
 
 ## Needs
 
-- **Gemini**: the `magpie-gemini-web` plugin, signed in to Google AI Studio with a Google AI Pro or Ultra account. Its Deep Research models are listed only then.
+- **Gemini**: the `magpie-gemini-web` plugin, signed in to Google AI Studio with a Google AI Pro or Ultra account. It works even when the provider is kept out of Magpie's model list.
 - **Pro**: the [codex-web](../codex-web) plugin, signed in. It records each Pro message in `pro-usage.jsonl` and holds the monthly limit for every client. If the launcher also writes `account-status.json` (ChatGPT's own limits and last refusal), `research_status` shows it.
 
 ## Options
@@ -24,4 +24,4 @@ A research run can outlast a tool call, so the first two return a job id at once
 magpie plugin options research '{"proDaily":2}'
 ```
 
-`dir`, `geminiModel`, `geminiMaxModel`, `proModel`, `proDaily`, `proMonthly`, `gateway`, `gatewayKey`. `proMonthly` should match codex-web's `CODEX_WEB_PRO_LIMIT`.
+`dir`, `geminiModel`, `geminiMaxModel`, `studioAuth`, `proModel`, `proDaily`, `proMonthly`, `gateway`, `gatewayKey`. `proMonthly` should match codex-web's `CODEX_WEB_PRO_LIMIT`.

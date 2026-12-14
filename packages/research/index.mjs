@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises"
 import { join } from "node:path"
-import { accountStatus, ask, Jobs, listed, proUsage, settings } from "./jobs.mjs"
+import { accountStatus, ask, Jobs, proUsage, settings, studioAccounts } from "./jobs.mjs"
 
 const text = (value, name, min) => {
   if (typeof value !== "string" || value.trim().length < min) throw new Error(`${name} must be at least ${min} characters`)
@@ -36,7 +36,7 @@ export const ResearchTools = async (_input, options) => {
           const known = jobs.get(id)
           if (known && ["running", "done"].includes(known.status)) return `${id} already exists (${known.status}). Call result.`
           const model = depth === "max" ? cfg.geminiMaxModel : cfg.geminiModel
-          if (!(await listed(cfg)).has(model)) throw new Error(signIn)
+          if (!studioAccounts(cfg)) throw new Error(signIn)
           jobs.start({ id, core: "gemini", question }, () => ask(cfg, model, question))
           return later(id)
         },
@@ -107,12 +107,12 @@ export const ResearchTools = async (_input, options) => {
             .fetch(`http://127.0.0.1:${config.port ?? 17841}/healthz`, { signal: AbortSignal.timeout(3000) })
             .then((response) => response.json())
             .catch(() => null)
-          const gemini = (await listed(cfg)).has(cfg.geminiModel)
+          const accounts = studioAccounts(cfg)
           const account = accountStatus(cfg)
           const failed = jobs.list().find((job) => job.core === "pro" && job.status === "failed")
           const left = Math.max(0, cfg.proMonthly - used.month)
           return {
-            gemini: { ready: gemini, ...(!gemini && { detail: signIn }) },
+            gemini: { ready: accounts > 0, accounts, ...(!accounts && { detail: signIn }) },
             pro: {
               ready: health?.accepting_turns === true && config.proAvailable === true,
               launcher_running: health !== null,

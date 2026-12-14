@@ -10,6 +10,7 @@ export function settings(options = {}) {
     gatewayKey: "magpie",
     geminiModel: "ai-studio/deep-research-preview-04-2026",
     geminiMaxModel: "ai-studio/deep-research-max-preview-04-2026",
+    studioAuth: join(homedir(), ".local", "share", "magpie-ai-studio", "auth"),
     proModel: "codex-web/gpt-6-pro",
     proMonthly: 15,
     proDaily: 2,
@@ -44,12 +45,15 @@ export function proUsage(cfg, now = new Date()) {
   return { month: sent.length, today: sent.filter((at) => at.getDate() === now.getDate()).length }
 }
 
-// The models Magpie lists now: a provider that is not signed in lists none.
-export async function listed(cfg) {
-  const headers = { authorization: `Bearer ${cfg.gatewayKey}` }
-  const response = await cfg.fetch(`${cfg.gateway}/v1/models`, { headers, signal: AbortSignal.timeout(15000) })
-  if (!response.ok) throw new Error(`Magpie answered ${response.status} for its model list`)
-  return new Set((await response.json()).data.map((model) => model.id))
+// The Google accounts AIStudio2API holds, a folder each. Magpie's model list does
+// not tell: a provider the user keeps out of the list still answers.
+export function studioAccounts(cfg) {
+  try {
+    return readdirSync(cfg.studioAuth).filter((name) => name.includes("@")).length
+  } catch (error) {
+    if (error.code === "ENOENT") return 0
+    throw error
+  }
 }
 
 // The launcher opens a browser-only answer with a notice about local tools.
