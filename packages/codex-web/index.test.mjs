@@ -114,7 +114,7 @@ test("real loopback only receives Web slugs, no client credentials, and fixed Pr
     const body = { model: "chatgpt-web/gpt-6-pro", reasoning: { effort: "high", summary: "auto" }, previous_response_id: "resp_1", stream: false }
     const request = new Request("https://example.invalid/v1/responses?key=ignored", post(body, { headers: { authorization: "unused", cookie: "unused" } }))
     const response = await send(request)
-    expect(await response.json()).toEqual({ ...body, input: "你好", reasoning: { effort: "max", summary: "auto" } })
+    expect(await response.json()).toMatchObject({ ...body, reasoning: { effort: "max", summary: "auto" } })
     expect(seen).toEqual(["/healthz", "/v1/responses"].map((path) => ({ path, authorization: null, cookie: null })))
   } finally {
     server.stop(true)
@@ -132,7 +132,46 @@ test("maps short ids, preserves Sol effort and upstream HTTP errors without retr
   })
   const reasoning = { effort: "medium" }
   expect(await send(url, post({ reasoning, stream: true }))).toBe(upstream)
-  expect(received).toEqual([[url, "error", { model: `chatgpt-web/${sol}`, input: "你好", reasoning, stream: true }]])
+  expect(received).toHaveLength(1)
+  expect(received[0].slice(0, 2)).toEqual([url, "error"])
+  expect(received[0][2]).toMatchObject({ model: `chatgpt-web/${sol}`, reasoning, stream: true })
+})
+
+test("adds the turn identity the launcher requires and keeps the one Codex sends", async () => {
+  await configure()
+  const received = []
+  const send = await loader(async (target, options) => {
+    if (target.endsWith("/healthz")) return Response.json(health)
+    received.push(JSON.parse(options.body))
+    return Response.json({})
+  })
+  const key = "x-codex-turn-metadata"
+  await send(url, post())
+  await send(url, post({ input: [{ role: "user", content: "一" }, { role: "assistant", content: "二" }, { role: "user", content: "三" }] }))
+  const native = { input: [{ type: "message", role: "user", content: "四" }], client_metadata: { [key]: JSON.stringify({ thread_id: "t", turn_id: "u" }) } }
+  await send(url, post(native))
+  const turns = received.map((body) => JSON.parse(body.client_metadata[key]))
+  const tag = (index) => ({ turn_id: turns[index].turn_id })
+  expect(received[0].input).toEqual([{ type: "message", role: "user", content: [{ type: "input_text", text: "你好" }], internal_chat_message_metadata_passthrough: tag(0) }])
+  expect(received[1].input[0].internal_chat_message_metadata_passthrough).toBeUndefined()
+  expect(received[1].input[2]).toEqual({ type: "message", role: "user", content: "三", internal_chat_message_metadata_passthrough: tag(1) })
+  expect(turns[0].thread_id).not.toBe(turns[1].thread_id)
+  expect(received[2]).toMatchObject(native)
+  expect(received[2].input).toEqual(native.input)
+})
+
+test("a failed Pro request is answered as not retryable", async () => {
+  await configure({ proAvailable: true })
+  let sent = 0
+  const send = await loader(async (target) => {
+    if (target.endsWith("/healthz")) return Response.json(health)
+    sent++
+    return Response.json({ error: { message: "limit" } }, { status: 429 })
+  })
+  const response = await send(url, post({ model: "gpt-6-pro" }))
+  expect(response.status).toBe(400)
+  expect((await response.json()).error.message).toBe("limit")
+  expect(sent).toBe(1)
 })
 
 test("missing setup, invalid config and manual mode fail without network access", async () => {

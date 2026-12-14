@@ -17,6 +17,6 @@ magpie plugin login codex-web
 
 ## 接口和限制
 
-- 提供商使用 `@ai-sdk/openai`。`POST /v1/responses` 的 `model` 会变成 `chatgpt-web/<id>`。保留 `input`、`stream` 和连续对话字段，直接返回 JSON 或 SSE 字节流。只向 `127.0.0.1` 发送请求，不转发客户端凭据或跟随重定向。未运行时返回 503。仅健康检查有 3 秒超时。
+- 提供商使用 `@ai-sdk/openai`。`POST /v1/responses` 的 `model` 会变成 `chatgpt-web/<id>`。保留 `input`、`stream` 和连续对话字段，直接返回 JSON 或 SSE 字节流。只向 `127.0.0.1` 发送请求，不转发客户端凭据或跟随重定向。启动器要求每个请求带 Codex 的轮次编号：Codex 自带的原样保留，其他客户端由插件生成，每次请求是一个独立网页对话。未运行时返回 503。Pro 请求发出后若失败一律返回 400，避免客户端或网关自动重发、重复扣次数。仅健康检查有 3 秒超时。
 - [原生模型目录](https://github.com/miuuyy/codex-chatgpt-web/blob/v6.2.2/src/native-passthrough.ts) `GET /v1/models` 需要 Codex Bearer，返回的 `models` 混有原生模型和网页版 `slug`。网页版推理无需此凭据。插件不调用该目录，也不读取 Codex 凭据。它按[启动器的模型规则](https://github.com/miuuyy/codex-chatgpt-web/blob/v6.2.2/src/chatgpt-web-models.ts)映射本机 `~/.codex-chatgpt-web/config.json` 中的端口、交互模式、上下文和账号能力标记；支持 `CODEX_CHATGPT_WEB_HOME`。不保存或输出配置内容。升级启动器后，新增型号需更新映射。
 - Sol 支持 Medium、High 和账号开放的 Extra High。Instant 固定 Low，Pro 固定 Max；无 Sol 的账号列出 Luna，Medium 对应 Think。输出预算按 8192 估算。账号变更后先在启动器重新检测，再刷新 Magpie。未配置、手动模式或没有对应权限时不提供该模型。插件不声明本地工具能力。

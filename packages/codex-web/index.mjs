@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto"
 import { readFile } from "node:fs/promises"
 import { homedir } from "node:os"
 import { join } from "node:path"
@@ -72,6 +73,26 @@ function failure(status, message) {
   return Response.json({ error: { type: status === 400 ? "invalid_request_error" : "server_error", message } }, { status })
 }
 
+// The launcher refuses a request without Codex's turn identity. Codex sends its
+// own; any other client gets a one-off thread, so each request is its own chat.
+function withTurn(body) {
+  const key = "x-codex-turn-metadata"
+  let turn = body.client_metadata?.[key]
+  try {
+    if (typeof turn === "string") turn = JSON.parse(turn)
+  } catch {
+    turn = null
+  }
+  if (turn?.thread_id && turn?.turn_id) return
+  const turn_id = randomUUID()
+  body.client_metadata = { ...body.client_metadata, [key]: JSON.stringify({ thread_id: randomUUID(), turn_id, request_kind: "turn" }) }
+  if (typeof body.input === "string") body.input = [{ type: "message", role: "user", content: [{ type: "input_text", text: body.input }] }]
+  if (!Array.isArray(body.input)) return
+  const last = body.input.findLastIndex((item) => item?.role === "user")
+  if (last < 0) return
+  body.input[last] = { ...body.input[last], type: "message", internal_chat_message_metadata_passthrough: { turn_id } }
+}
+
 async function forward(fetchImpl, request, config) {
   const { signal } = request
   const path = new URL(request.url).pathname
@@ -88,8 +109,11 @@ async function forward(fetchImpl, request, config) {
   body.model = model.api.id
   const efforts = Object.keys(model.variants)
   if (efforts.length === 1) body.reasoning = { ...body.reasoning, effort: efforts[0] }
+  withTurn(body)
 
   const origin = `http://127.0.0.1:${config.port}`
+  const pro = id.endsWith("-pro")
+  let sent = false
   try {
     const response = await fetchImpl(`${origin}/healthz`, {
       signal: AbortSignal.any([signal, AbortSignal.timeout(3000)]),
@@ -102,16 +126,22 @@ async function forward(fetchImpl, request, config) {
     }
     if (health.accepting_turns === false) return failure(503, "Codex Web GPT 正在停止接收请求，请稍后再试。")
     const endpoint = path.endsWith("/compact") ? "responses/compact" : "responses"
-    return await fetchImpl(`${origin}/v1/${endpoint}`, {
+    sent = true
+    const answer = await fetchImpl(`${origin}/v1/${endpoint}`, {
       method: "POST",
       headers: { "content-type": "application/json", accept: body.stream ? "text/event-stream" : "application/json" },
       body: JSON.stringify(body),
       redirect: "error",
       signal,
     })
+    // A Pro message may already be spent when it fails: answer 400 so that no
+    // client or gateway sends it again by itself.
+    if (answer.ok || !pro) return answer
+    const detail = await answer.json().catch(() => null)
+    return failure(400, detail?.error?.message ?? `Codex Web GPT 返回 ${answer.status}。`)
   } catch {
     signal.throwIfAborted()
-    return failure(503, `无法连接 Codex Web GPT（${origin}）。${setup}`)
+    return failure(pro && sent ? 400 : 503, `无法连接 Codex Web GPT（${origin}）。${setup}`)
   }
 }
 
