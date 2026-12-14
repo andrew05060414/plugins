@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto"
+import { appendFileSync, readFileSync } from "node:fs"
 import { readFile } from "node:fs/promises"
 import { homedir } from "node:os"
 import { join } from "node:path"
@@ -11,8 +12,31 @@ const DEFAULT_PORT = 17841
 const baseURL = (port) => `http://127.0.0.1:${port}/v1`
 const setup = "请打开 Codex Web GPT，在内置浏览器登录 ChatGPT，完成测试并启动本地服务。"
 
+const launcherHome = () => process.env.CODEX_CHATGPT_WEB_HOME?.trim() || join(homedir(), ".codex-chatgpt-web")
+
+// Pro messages sent, one JSON line each, in a file other local clients of the
+// launcher can share. Returns why a message may not be sent, if so. ChatGPT does
+// not say what is left; messages typed on the website are not in here.
+function spendPro(model) {
+  const file = join(launcherHome(), "pro-usage.jsonl")
+  const limit = Number(process.env.CODEX_WEB_PRO_LIMIT || 15)
+  const now = new Date()
+  let lines = []
+  try {
+    lines = readFileSync(file, "utf8").split("\n").filter(Boolean)
+  } catch (error) {
+    if (error.code !== "ENOENT") return `无法读取 ${file}，未发送 Pro 消息。`
+  }
+  const used = lines.filter((line) => {
+    const at = new Date(JSON.parse(line).at)
+    return at.getFullYear() === now.getFullYear() && at.getMonth() === now.getMonth()
+  }).length
+  if (used >= limit) return `本月已发出 ${used} 条 Pro 消息，达到上限 ${limit}，未发送。`
+  appendFileSync(file, `${JSON.stringify({ at: now.toISOString(), model })}\n`)
+}
+
 async function settings() {
-  const home = process.env.CODEX_CHATGPT_WEB_HOME?.trim() || join(homedir(), ".codex-chatgpt-web")
+  const home = launcherHome()
   let config
   try {
     config = JSON.parse((await readFile(join(home, "config.json"), "utf8")).replace(/^\uFEFF/, ""))
@@ -126,6 +150,8 @@ async function forward(fetchImpl, request, config) {
     }
     if (health.accepting_turns === false) return failure(503, "Codex Web GPT 正在停止接收请求，请稍后再试。")
     const endpoint = path.endsWith("/compact") ? "responses/compact" : "responses"
+    const refused = pro && spendPro(id)
+    if (refused) return failure(400, refused)
     sent = true
     const answer = await fetchImpl(`${origin}/v1/${endpoint}`, {
       method: "POST",
@@ -133,6 +159,7 @@ async function forward(fetchImpl, request, config) {
       body: JSON.stringify(body),
       redirect: "error",
       signal,
+      timeout: false, // Bun ends a silent request after 5 minutes; Pro thinks longer
     })
     // A Pro message may already be spent when it fails: answer 400 so that no
     // client or gateway sends it again by itself.
