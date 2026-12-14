@@ -225,21 +225,26 @@ test("unreachable daemon, wrong service or draining state never receives a promp
   }
 })
 
-test("Pro messages are counted before sending and stop at the monthly limit", async () => {
-  await configure({ proAvailable: true })
-  const ledger = join(home, "pro-usage.jsonl")
-  await writeFile(ledger, `${JSON.stringify({ at: "2020-01-01T00:00:00Z", model: "gpt-6-pro" })}\n`.repeat(20))
-  let sent = 0
-  const send = await loader(async (target) => {
-    if (target.endsWith("/healthz")) return Response.json(health)
-    sent++
-    return Response.json({})
-  })
-  for (let i = 0; i < 15; i++) expect((await send(url, post({ model: "gpt-6-pro" }))).status).toBe(200)
-  const refused = await send(url, post({ model: "gpt-5.6-pro" }))
-  expect(refused.status).toBe(400)
-  expect((await refused.json()).error.message).toContain("上限 15")
-  expect((await send(url, post())).status).toBe(200)
-  expect(sent).toBe(16)
-  expect((await readFile(ledger, "utf8")).trim().split("\n")).toHaveLength(35)
+test("Pro messages are counted before sending and stop at the configured monthly limit", async () => {
+  process.env.CODEX_WEB_PRO_LIMIT = "15"
+  try {
+    await configure({ proAvailable: true })
+    const ledger = join(home, "pro-usage.jsonl")
+    await writeFile(ledger, `${JSON.stringify({ at: "2020-01-01T00:00:00Z", model: "gpt-6-pro" })}\n`.repeat(20))
+    let sent = 0
+    const send = await loader(async (target) => {
+      if (target.endsWith("/healthz")) return Response.json(health)
+      sent++
+      return Response.json({})
+    })
+    for (let i = 0; i < 15; i++) expect((await send(url, post({ model: "gpt-6-pro" }))).status).toBe(200)
+    const refused = await send(url, post({ model: "gpt-5.6-pro" }))
+    expect(refused.status).toBe(400)
+    expect((await refused.json()).error.message).toContain("上限 15")
+    expect((await send(url, post())).status).toBe(200)
+    expect(sent).toBe(16)
+    expect((await readFile(ledger, "utf8")).trim().split("\n")).toHaveLength(35)
+  } finally {
+    delete process.env.CODEX_WEB_PRO_LIMIT
+  }
 })

@@ -1,0 +1,11 @@
+{
+  "name": "@magpie-community/tools-deep-research",
+  "version": "0.1.0",
+  "description": "Deep Research: two research cores as tools for every agent — Gemini Deep Research and ChatGPT GPT-6 Pro",
+  "type": "module",
+  "main": "./index.mjs",
+  "files": ["index.mjs", "jobs.mjs", "README.md"],
+  "keywords": ["magpie", "magpie-tools", "mcp", "research", "gemini", "chatgpt"],
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/magpie-community/plugins.git", "directory": "packages/deep-research" }
+}

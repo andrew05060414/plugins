@@ -19,7 +19,7 @@ const launcherHome = () => process.env.CODEX_CHATGPT_WEB_HOME?.trim() || join(ho
 // not say what is left; messages typed on the website are not in here.
 function spendPro(model) {
   const file = join(launcherHome(), "pro-usage.jsonl")
-  const limit = Number(process.env.CODEX_WEB_PRO_LIMIT || 15)
+  const limit = Number(process.env.CODEX_WEB_PRO_LIMIT ?? 0)
   const now = new Date()
   let lines = []
   try {
@@ -31,7 +31,7 @@ function spendPro(model) {
     const at = new Date(JSON.parse(line).at)
     return at.getFullYear() === now.getFullYear() && at.getMonth() === now.getMonth()
   }).length
-  if (used >= limit) return `本月已发出 ${used} 条 Pro 消息，达到上限 ${limit}，未发送。`
+  if (limit > 0 && used >= limit) return `本月已发出 ${used} 条 Pro 消息，达到上限 ${limit}，未发送。`
   appendFileSync(file, `${JSON.stringify({ at: now.toISOString(), model })}\n`)
 }
 

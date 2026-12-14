@@ -10,9 +10,10 @@ const signIn =
   "Gemini Deep Research is not signed in. Tell the user to sign in to Google AI Studio in Magpie (plugin magpie-gemini-web) with a Google AI Pro or Ultra account."
 const later = (id) => `Started ${id}. Go on with other work, then call result with this id. Do not start it again.`
 
-export const ResearchTools = async (_input, options) => {
+export const DeepResearchTools = async (_input, options) => {
   const cfg = settings(options)
   const jobs = new Jobs(cfg.dir)
+  const proLimitText = cfg.proMonthly > 0 ? `${cfg.proMonthly} messages a month, at most ${cfg.proDaily} a day.` : "No local quota cap (usage is logged)."
   return {
     tool: {
       gemini: {
@@ -43,28 +44,26 @@ export const ResearchTools = async (_input, options) => {
       },
       pro: {
         description:
-          `SCARCE: ChatGPT GPT-6 Pro, ${cfg.proMonthly} messages a month for the whole computer, at most ${cfg.proDaily} a day. A sent message is spent for good, even if the answer fails. ` +
-          "Only for a hard, high-stakes question that you have already worked on and could not settle: a proof, a subtle design or research flaw, a decision that is costly to undo. " +
-          "Never for lookups, broad research (use gemini), coding, tests, follow-ups or a second try. " +
+          `ChatGPT GPT-6 Pro for hard, high-stakes questions: proofs, subtle design or research reviews, architecture trade-offs, and deep synthesis. ${proLimitText} ` +
           "It sees nothing but `question`: put all context, data, what was tried and the exact answer wanted into that one message. Returns a job id; read the answer with result.",
         args: {
           type: "object",
           properties: {
-            question: { type: "string", description: "one self-contained message, at least 200 characters" },
-            why_pro: { type: "string", description: "what you tried, and why gemini or your own reasoning is not enough" },
+            question: { type: "string", description: "one self-contained message, at least 20 characters" },
+            why_pro: { type: "string", description: "optional note on why Pro is helpful here" },
           },
-          required: ["question", "why_pro"],
+          required: ["question"],
         },
         async execute(args) {
-          const question = text(args.question, "question", 200)
-          const why = text(args.why_pro, "why_pro", 30)
+          const question = text(args.question, "question", 20)
+          const why = typeof args.why_pro === "string" ? args.why_pro.trim() : ""
           const id = Jobs.id("pro", question)
           const known = jobs.get(id)
           if (known && !known.unspent) return `${id} was already asked this month (${known.status}); nothing more was spent. Call result.`
           if (jobs.list().some((job) => job.core === "pro" && job.status === "running")) throw new Error("another Pro question is running; nothing was spent")
           const used = proUsage(cfg)
-          if (used.month >= cfg.proMonthly) throw new Error(`all ${cfg.proMonthly} Pro messages of this month are spent`)
-          if (used.today >= cfg.proDaily) throw new Error(`the daily limit of ${cfg.proDaily} Pro messages is reached; only the user may go past it`)
+          if (cfg.proMonthly > 0 && used.month >= cfg.proMonthly) throw new Error(`all ${cfg.proMonthly} Pro messages of this month are spent`)
+          if (cfg.proDaily > 0 && used.today >= cfg.proDaily) throw new Error(`the daily limit of ${cfg.proDaily} Pro messages is reached; only the user may go past it`)
           const job = { id, core: "pro", question, why }
           jobs.start(job, async () => {
             try {
@@ -75,7 +74,8 @@ export const ResearchTools = async (_input, options) => {
               throw error
             }
           })
-          return `${later(id)} This spends message ${used.month + 1} of ${cfg.proMonthly} this month.`
+          const countNote = cfg.proMonthly > 0 ? ` This spends message ${used.month + 1} of ${cfg.proMonthly} this month.` : ` Logged as Pro message #${used.month + 1} this month.`
+          return `${later(id)}${countNote}`
         },
       },
       result: {
@@ -110,7 +110,8 @@ export const ResearchTools = async (_input, options) => {
           const accounts = studioAccounts(cfg)
           const account = accountStatus(cfg)
           const failed = jobs.list().find((job) => job.core === "pro" && job.status === "failed")
-          const left = Math.max(0, cfg.proMonthly - used.month)
+          const left = cfg.proMonthly > 0 ? Math.max(0, cfg.proMonthly - used.month) : null
+          const leftToday = cfg.proDaily > 0 ? Math.max(0, cfg.proDaily - used.today) : null
           return {
             gemini: { ready: accounts > 0, accounts, ...(!accounts && { detail: signIn }) },
             pro: {
@@ -118,8 +119,8 @@ export const ResearchTools = async (_input, options) => {
               launcher_running: health !== null,
               account_has_pro: config.proAvailable === true,
               used_this_month: used.month,
-              left_this_month: left,
-              left_today: Math.min(left, Math.max(0, cfg.proDaily - used.today)),
+              ...(left !== null ? { left_this_month: left } : { limit: "unlimited" }),
+              ...(leftToday !== null && { left_today: left !== null ? Math.min(left, leftToday) : leftToday }),
               note: "counted on this computer; messages typed on chatgpt.com are not included",
               ...(account && { chatgpt_says: account }),
               ...(failed && { last_failure: { at: failed.endedAt, error: failed.error } }),
@@ -130,3 +131,5 @@ export const ResearchTools = async (_input, options) => {
     },
   }
 }
+
+export const ResearchTools = DeepResearchTools

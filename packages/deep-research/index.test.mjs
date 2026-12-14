@@ -34,11 +34,10 @@ test("Pro sends once, strips the launcher's notice and never repeats a question"
   expect(withoutNotice("> 引用\n正文")).toBe("> 引用\n正文")
 })
 
-test("Pro refuses thin questions, missing reasons and spent quotas without sending", async () => {
+test("Pro refuses thin questions and configured spent quotas without sending", async () => {
   let sent = 0
-  const t = await tools({ fetch: async () => (sent++, sse()) })
-  await expect(t.pro.execute({ question: "最新版本？", why_pro })).rejects.toThrow("200")
-  await expect(t.pro.execute({ question })).rejects.toThrow("why_pro")
+  const t = await tools({ proDaily: 2, proMonthly: 15, fetch: async () => (sent++, sse()) })
+  await expect(t.pro.execute({ question: "最新版本？", why_pro })).rejects.toThrow("20")
   spend(2)
   await expect(t.pro.execute({ question, why_pro })).rejects.toThrow("daily limit")
   spend(13)
@@ -88,7 +87,7 @@ test("status reports both cores and what ChatGPT said of the account", async () 
   spend(1)
   expect(await t.status.execute({})).toMatchObject({
     gemini: { ready: false, accounts: 0 },
-    pro: { ready: true, used_this_month: 1, left_this_month: 14, left_today: 1, chatgpt_says: { last_error: { code: "chatgpt_security_check" } } },
+    pro: { ready: true, used_this_month: 1, limit: "unlimited", chatgpt_says: { last_error: { code: "chatgpt_security_check" } } },
   })
   await expect(t.result.execute({ id: "../config" })).rejects.toThrow("no such job")
 })
