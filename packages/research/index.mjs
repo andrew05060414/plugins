@@ -1,11 +1,13 @@
 import { readFile } from "node:fs/promises"
 import { join } from "node:path"
-import { askPro, Jobs, proUsage, run, settings } from "./jobs.mjs"
+import { accountStatus, ask, Jobs, listed, proUsage, settings } from "./jobs.mjs"
 
 const text = (value, name, min) => {
   if (typeof value !== "string" || value.trim().length < min) throw new Error(`${name} must be at least ${min} characters`)
   return value.trim()
 }
+const signIn =
+  "Gemini Deep Research is not signed in. Tell the user to sign in to Google AI Studio in Magpie (plugin magpie-gemini-web) with a Google AI Pro or Ultra account."
 const later = (id) => `Started ${id}. Go on with other work, then call result with this id. Do not start it again.`
 
 export const ResearchTools = async (_input, options) => {
@@ -33,13 +35,9 @@ export const ResearchTools = async (_input, options) => {
           const id = Jobs.id("gemini", `${depth}\n${question}`)
           const known = jobs.get(id)
           if (known && ["running", "done"].includes(known.status)) return `${id} already exists (${known.status}). Call result.`
-          const ready = await run([...cfg.gemini, "--check"], 30000)
-          if (!ready.ok) throw new Error(`Gemini Deep Research is not ready; tell the user.\n${ready.stdout || ready.stderr}`)
-          jobs.start({ id, core: "gemini", question }, async () => {
-            const out = await run([...cfg.gemini, "--model", depth, "--timeout", "3600", "--", question], 3700000)
-            if (!out.ok) throw new Error(out.stderr.slice(-1000))
-            return out.stdout
-          })
+          const model = depth === "max" ? cfg.geminiMaxModel : cfg.geminiModel
+          if (!(await listed(cfg)).has(model)) throw new Error(signIn)
+          jobs.start({ id, core: "gemini", question }, () => ask(cfg, model, question))
           return later(id)
         },
       },
@@ -70,7 +68,7 @@ export const ResearchTools = async (_input, options) => {
           const job = { id, core: "pro", question, why }
           jobs.start(job, async () => {
             try {
-              return await askPro(cfg, question)
+              return await ask(cfg, cfg.proModel, question)
             } catch (error) {
               // codex-web records a message before it sends one, so no new line means none was sent.
               if (proUsage(cfg).month === used.month) throw Object.assign(error, { unspent: true })
@@ -109,11 +107,12 @@ export const ResearchTools = async (_input, options) => {
             .fetch(`http://127.0.0.1:${config.port ?? 17841}/healthz`, { signal: AbortSignal.timeout(3000) })
             .then((response) => response.json())
             .catch(() => null)
-          const gemini = await run([...cfg.gemini, "--check"], 30000)
+          const gemini = (await listed(cfg)).has(cfg.geminiModel)
+          const account = accountStatus(cfg)
           const failed = jobs.list().find((job) => job.core === "pro" && job.status === "failed")
           const left = Math.max(0, cfg.proMonthly - used.month)
           return {
-            gemini: { ready: gemini.ok, detail: gemini.stdout || gemini.stderr },
+            gemini: { ready: gemini, ...(!gemini && { detail: signIn }) },
             pro: {
               ready: health?.accepting_turns === true && config.proAvailable === true,
               launcher_running: health !== null,
@@ -122,6 +121,7 @@ export const ResearchTools = async (_input, options) => {
               left_this_month: left,
               left_today: Math.min(left, Math.max(0, cfg.proDaily - used.today)),
               note: "counted on this computer; messages typed on chatgpt.com are not included",
+              ...(account && { chatgpt_says: account }),
               ...(failed && { last_failure: { at: failed.endedAt, error: failed.error } }),
             },
           }

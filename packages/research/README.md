@@ -15,13 +15,13 @@ A research run can outlast a tool call, so the first two return a job id at once
 
 ## Needs
 
-- **Gemini**: a `deep-research` command that takes `--check` (exit 0 when ready) and `--model standard|max --timeout <seconds> -- <question>`, and prints the report.
-- **Pro**: the [codex-web](../codex-web) plugin, signed in. It records each Pro message in `pro-usage.jsonl` and holds the monthly limit for every client.
+- **Gemini**: the `magpie-gemini-web` plugin, signed in to Google AI Studio with a Google AI Pro or Ultra account. Its Deep Research models are listed only then.
+- **Pro**: the [codex-web](../codex-web) plugin, signed in. It records each Pro message in `pro-usage.jsonl` and holds the monthly limit for every client. If the launcher also writes `account-status.json` (ChatGPT's own limits and last refusal), `research_status` shows it.
 
 ## Options
 
 ```sh
-magpie plugin options research '{"gemini":["python","/path/to/deep_research.py"],"proDaily":2}'
+magpie plugin options research '{"proDaily":2}'
 ```
 
-`gemini` (command and leading arguments), `dir`, `proModel`, `proDaily`, `proMonthly`, `gateway`, `gatewayKey`. `proMonthly` should match codex-web's `CODEX_WEB_PRO_LIMIT`.
+`dir`, `geminiModel`, `geminiMaxModel`, `proModel`, `proDaily`, `proMonthly`, `gateway`, `gatewayKey`. `proMonthly` should match codex-web's `CODEX_WEB_PRO_LIMIT`.

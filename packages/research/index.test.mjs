@@ -19,11 +19,6 @@ afterEach(() => rm(dir, { recursive: true, force: true }))
 
 const tools = async (options) => (await ResearchTools({}, { dir: join(dir, "jobs"), launcher: dir, ...options })).tool
 const spend = (count) => appendFileSync(join(dir, "pro-usage.jsonl"), `${JSON.stringify({ at: new Date().toISOString() })}\n`.repeat(count))
-const fake = async (code) => {
-  const file = join(dir, "fake.mjs")
-  await writeFile(file, code)
-  return [process.execPath, file]
-}
 const idOf = (message) => message.match(/(?:pro|gemini)-[0-9a-f]{12}/)[0]
 
 test("Pro sends once, strips the launcher's notice and never repeats a question", async () => {
@@ -69,26 +64,32 @@ test("a cut-off Pro answer is spent and not sent again; one refused before sendi
   expect(sent).toBe(2)
 })
 
-test("Gemini gets the question as one argument and the report outlives the host", async () => {
-  const gemini = await fake("if (!process.argv.includes('--check')) console.log(JSON.stringify(process.argv.slice(2)))")
-  const t = await tools({ gemini })
-  const asked = '--out "x" & 比较三种方案'
-  const id = idOf(await t.gemini.execute({ question: asked, depth: "max" }))
-  expect(JSON.parse(await t.result.execute({ id }))).toEqual(["--model", "max", "--timeout", "3600", "--", asked])
-  expect(await (await tools({ gemini })).result.execute({ id })).toContain("比较三种方案")
+test("Gemini asks the model of the wanted depth and the report outlives the host", async () => {
+  const bodies = []
+  const fetch = async (url, init) => {
+    if (url.endsWith("/v1/models")) return Response.json({ data: [{ id: "ai-studio/deep-research-max-preview-04-2026" }] })
+    bodies.push(JSON.parse(init.body))
+    return sse(delta("报告"), { type: "response.completed" })
+  }
+  const t = await tools({ fetch })
+  const question = "比较三种本地模型网关方案"
+  const id = idOf(await t.gemini.execute({ question, depth: "max" }))
+  expect(await t.result.execute({ id })).toBe("报告")
+  expect(bodies).toEqual([{ model: "ai-studio/deep-research-max-preview-04-2026", stream: true, input: question }])
+  expect(await (await tools({ fetch })).result.execute({ id })).toBe("报告")
+  await expect(t.gemini.execute({ question })).rejects.toThrow("not signed in")
+  expect(bodies).toHaveLength(1)
 })
 
-test("an unready Gemini starts nothing, and status reports both cores", async () => {
-  const t = await tools({
-    gemini: await fake("console.log('WAIT'); process.exit(1)"),
-    fetch: async () => Response.json({ status: "ok", accepting_turns: true }),
-  })
+test("status reports both cores and what ChatGPT said of the account", async () => {
+  const fetch = async (url) => Response.json(url.endsWith("/healthz") ? { status: "ok", accepting_turns: true } : { data: [] })
+  const t = await tools({ fetch })
   await writeFile(join(dir, "config.json"), JSON.stringify({ proAvailable: true }))
+  await writeFile(join(dir, "account-status.json"), JSON.stringify({ last_error: { code: "chatgpt_security_check" } }))
   spend(1)
-  await expect(t.gemini.execute({ question: "比较三种本地网关方案的优劣" })).rejects.toThrow("not ready")
   expect(await t.status.execute({})).toMatchObject({
-    gemini: { ready: false, detail: "WAIT" },
-    pro: { ready: true, used_this_month: 1, left_this_month: 14, left_today: 1 },
+    gemini: { ready: false },
+    pro: { ready: true, used_this_month: 1, left_this_month: 14, left_today: 1, chatgpt_says: { last_error: { code: "chatgpt_security_check" } } },
   })
   await expect(t.result.execute({ id: "../config" })).rejects.toThrow("no such job")
 })

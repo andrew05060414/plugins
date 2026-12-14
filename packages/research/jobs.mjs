@@ -1,4 +1,3 @@
-import { execFile } from "node:child_process"
 import { createHash } from "node:crypto"
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
@@ -7,9 +6,10 @@ import { join } from "node:path"
 export function settings(options = {}) {
   return {
     dir: join(homedir(), ".magpie-research"),
-    gemini: ["deep-research"], // the command and its leading arguments
     gateway: `http://${process.env.MAGPIE_ADDR || "127.0.0.1:3267"}`,
     gatewayKey: "magpie",
+    geminiModel: "ai-studio/deep-research-preview-04-2026",
+    geminiMaxModel: "ai-studio/deep-research-max-preview-04-2026",
     proModel: "codex-web/gpt-6-pro",
     proMonthly: 15,
     proDaily: 2,
@@ -28,6 +28,12 @@ const read = (file) => {
   }
 }
 
+// What a patched launcher saved of ChatGPT's own limits and last refusal.
+export function accountStatus(cfg) {
+  const raw = read(join(cfg.launcher, "account-status.json"))
+  return raw ? JSON.parse(raw) : null
+}
+
 // What codex-web has recorded: every Pro message sent through this computer.
 export function proUsage(cfg, now = new Date()) {
   const sent = read(join(cfg.launcher, "pro-usage.jsonl"))
@@ -38,25 +44,24 @@ export function proUsage(cfg, now = new Date()) {
   return { month: sent.length, today: sent.filter((at) => at.getDate() === now.getDate()).length }
 }
 
-export function run([command, ...args], timeout) {
-  return new Promise((resolve) => {
-    const options = { timeout, windowsHide: true, maxBuffer: 64 << 20, encoding: "utf8", env: { ...process.env, PYTHONIOENCODING: "utf-8" } }
-    execFile(command, args, options, (error, stdout, stderr) =>
-      resolve({ ok: !error, stdout: stdout.trim(), stderr: (stderr || error?.message || "").trim() }),
-    )
-  })
+// The models Magpie lists now: a provider that is not signed in lists none.
+export async function listed(cfg) {
+  const headers = { authorization: `Bearer ${cfg.gatewayKey}` }
+  const response = await cfg.fetch(`${cfg.gateway}/v1/models`, { headers, signal: AbortSignal.timeout(15000) })
+  if (!response.ok) throw new Error(`Magpie answered ${response.status} for its model list`)
+  return new Set((await response.json()).data.map((model) => model.id))
 }
 
 // The launcher opens a browser-only answer with a notice about local tools.
 export const withoutNotice = (text) =>
   text.replace(/^\s*> \*\*Local tools unavailable\*\*[\s\S]*?model access to local tools\.\s*/, "").trim()
 
-export async function askPro(cfg, question) {
+export async function ask(cfg, model, question) {
   const response = await cfg.fetch(`${cfg.gateway}/v1/responses`, {
     method: "POST",
     headers: { "content-type": "application/json", authorization: `Bearer ${cfg.gatewayKey}` },
-    body: JSON.stringify({ model: cfg.proModel, stream: true, input: question }),
-    timeout: false, // Bun ends a silent request after 5 minutes; Pro thinks longer
+    body: JSON.stringify({ model, stream: true, input: question }),
+    timeout: false, // Bun ends a silent request after 5 minutes; both cores take longer
   })
   if (!response.ok) throw new Error((await response.text()).slice(0, 1000))
   let buffer = ""
