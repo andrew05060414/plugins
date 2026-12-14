@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto"
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
+import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
 
@@ -91,18 +91,28 @@ export async function ask(cfg, model, question) {
   return withoutNotice(text)
 }
 
-// Jobs live on disk, so a report outlives the agent that asked for it and the
-// plugin host that ran it.
-export class Jobs {
-  running = new Map()
+const alive = (pid) => {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (error) {
+    return error.code === "EPERM"
+  }
+}
 
+// Jobs live on disk, so a report outlives the agent that asked for it. Magpie can
+// have several plugin hosts at once, and one that was replaced finishes what it
+// began: a job is lost only when the process that runs it is gone.
+export class Jobs {
   constructor(dir) {
     this.dir = dir
   }
 
   save(job) {
     mkdirSync(this.dir, { recursive: true })
-    writeFileSync(join(this.dir, `${job.id}.json`), JSON.stringify(job, null, 2))
+    const file = join(this.dir, `${job.id}.json`)
+    writeFileSync(`${file}.tmp`, JSON.stringify(job, null, 2))
+    renameSync(`${file}.tmp`, file) // another host may be reading it
   }
 
   get(id) {
@@ -110,8 +120,8 @@ export class Jobs {
     const raw = read(join(this.dir, `${id}.json`))
     if (!raw) return null
     const job = JSON.parse(raw)
-    if (job.status !== "running" || this.running.has(id)) return job
-    return { ...job, status: "lost", error: "Magpie restarted while this ran" }
+    if (job.status !== "running" || alive(job.pid)) return job
+    return { ...job, status: "lost", error: "Magpie stopped while this ran" }
   }
 
   list() {
@@ -129,24 +139,24 @@ export class Jobs {
   }
 
   start(job, work) {
-    const full = { ...job, status: "running", startedAt: new Date().toISOString() }
+    const full = { ...job, status: "running", pid: process.pid, startedAt: new Date().toISOString() }
     this.save(full)
     const end = (result) => this.save({ ...full, ...result, endedAt: new Date().toISOString() })
-    const promise = work()
+    work()
       .then((report) => {
         if (!report) throw new Error("the answer was empty")
         end({ status: "done", report })
       })
       .catch((error) => end({ status: "failed", error: error.message, unspent: error.unspent }))
-      .finally(() => this.running.delete(job.id))
-    this.running.set(job.id, promise)
   }
 
   async wait(id, seconds) {
-    let timer
-    const limit = new Promise((resolve) => (timer = setTimeout(resolve, seconds * 1000)))
-    await Promise.race([this.running.get(id), limit])
-    clearTimeout(timer)
-    return this.get(id)
+    const until = Date.now() + seconds * 1000
+    let job = this.get(id)
+    while (job?.status === "running" && Date.now() < until) {
+      await new Promise((resolve) => setTimeout(resolve, 200))
+      job = this.get(id)
+    }
+    return job
   }
 }

@@ -61,7 +61,7 @@ export const ResearchTools = async (_input, options) => {
           const id = Jobs.id("pro", question)
           const known = jobs.get(id)
           if (known && !known.unspent) return `${id} was already asked this month (${known.status}); nothing more was spent. Call result.`
-          if ([...jobs.running.keys()].some((key) => key.startsWith("pro-"))) throw new Error("another Pro question is running; nothing was spent")
+          if (jobs.list().some((job) => job.core === "pro" && job.status === "running")) throw new Error("another Pro question is running; nothing was spent")
           const used = proUsage(cfg)
           if (used.month >= cfg.proMonthly) throw new Error(`all ${cfg.proMonthly} Pro messages of this month are spent`)
           if (used.today >= cfg.proDaily) throw new Error(`the daily limit of ${cfg.proDaily} Pro messages is reached; only the user may go past it`)

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "bun:test"
 import { appendFileSync } from "node:fs"
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { ResearchTools } from "./index.mjs"
@@ -91,4 +91,19 @@ test("status reports both cores and what ChatGPT said of the account", async () 
     pro: { ready: true, used_this_month: 1, left_this_month: 14, left_today: 1, chatgpt_says: { last_error: { code: "chatgpt_security_check" } } },
   })
   await expect(t.result.execute({ id: "../config" })).rejects.toThrow("no such job")
+})
+
+test("another host sees a job as running while its process lives, lost after", async () => {
+  let finish
+  const t = await tools({ fetch: () => new Promise((resolve) => (finish = resolve)) })
+  const id = idOf(await t.pro.execute({ question, why_pro }))
+  const other = await tools({ fetch: () => { throw new Error("sent") } })
+  expect(await other.result.execute({ id, wait_seconds: 0 })).toContain("still running")
+  await expect(other.pro.execute({ question: `${question}？`, why_pro })).rejects.toThrow("another Pro question is running")
+  finish(sse(delta("结论"), { type: "response.completed" }))
+  expect(await other.result.execute({ id })).toBe("结论")
+  const file = join(dir, "jobs", `${id}.json`)
+  const job = JSON.parse(await readFile(file, "utf8"))
+  await writeFile(file, JSON.stringify({ ...job, status: "running", pid: 2 ** 30 }))
+  expect(await other.result.execute({ id })).toContain("lost")
 })
