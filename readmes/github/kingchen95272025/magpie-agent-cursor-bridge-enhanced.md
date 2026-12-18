@@ -2,11 +2,11 @@
 
 **无需 Grok Build（Cursor）订阅也能用**：本插件把 **Magpie** 中配置的模型与路由组接入 Grok Build 的模型菜单，默认隐藏 Grok Build Auto 入口，保留 Grok Build 原有登录与 Tab 补全；也可开启「显示 Grok Build 官方模型」，让官方模型与 Magpie 模型同时可选。
 
-- **当前版本**：`0.2.60`（本地增强版）
-- **适配范围**：Grok Build（Cursor）3.28.x ～ 3.33.10（已实测；3.33.10 已验证）；控制台会读取本机实际版本，超出范围时标记「未验证」并建议先运行自检
-- **平台支持**：macOS（Apple Silicon 与 Intel x64，LaunchAgent 守护；Intel 引擎为 `bin/darwin-x64/cursor-magpie-bridge`）、Windows x64（登录自启动用启动文件夹 VBS，被安全软件拦截时自动回退到 `HKCU` Run 注册表项；控制台的「启动 / 重启」经按需计划任务拉起后台，Magpie 更换插件宿主不会影响桥接；0.2.51 起 Agents Window 通过接管开始菜单启动入口注入代理，控制台支持 Windows 运行态诊断；`bin/win32-x64/cursor-magpie-bridge.exe`，无需管理员权限即可常驻；首次信任证书需一次管理员确认）与 Linux x64/arm64（systemd 用户单元守护，`bin/linux-<arch>/cursor-magpie-bridge`；证书写入 Grok Build `argv.json` 与用户 NSS 库，无需 root；无 systemd 用户实例时回退为分离进程）
-- **与上游的关系**：基于 [nodlles/magpie-agent-cursor-bridge](https://github.com/nodlles/magpie-agent-cursor-bridge) `v0.2.2` 与本机 fork 增补，原生核心来自 [leookun/cursor-byok v1.0.1](https://github.com/leookun/cursor-byok/tree/v1.0.1)；Linux 适配参考 [Ice0828/magpie-agent-cursor-bridge-linux](https://github.com/Ice0828/magpie-agent-cursor-bridge-linux)
-- **本仓库定位**：公开增强版，GitHub topic 已标记 `magpie-plugin`；可从 Magpie 插件页安装 `github:kingchen95272025/magpie-agent-cursor-bridge-enhanced#v0.2.60`，也支持本机源码安装
+- **当前版本**：`0.2.91`（本地增强版）
+- **适配范围**：Grok Build（Cursor）3.28.x ～ 3.35.4（已适配 3.34.23 / 3.35.4）；控制台会读取本机实际版本，超出范围时标记「未验证」并建议先运行自检
+- **平台支持**：macOS（Apple Silicon 与 Intel x64，LaunchAgent 守护；Intel 引擎从对应 Release 资产按平台下载）、Windows x64（登录自启动用启动文件夹 VBS，被安全软件拦截时自动回退到 `HKCU` Run 注册表项；控制台的「启动 / 重启」经按需计划任务拉起后台，Magpie 更换插件宿主不会影响桥接；0.2.51 起 Agents Window 通过接管开始菜单启动入口注入代理，控制台支持 Windows 运行态诊断；引擎从 win32-x64 Release 资产按平台下载，无需管理员权限即可常驻；首次信任证书需一次管理员确认）与 Linux x64/arm64（systemd 用户单元守护，引擎从 linux-<arch> Release 资产按平台下载；证书写入 Grok Build `argv.json` 与用户 NSS 库，无需 root；无 systemd 用户实例时回退为分离进程）
+- **与上游的关系**：基于 [nodlles/magpie-agent-cursor-bridge](https://github.com/nodlles/magpie-agent-cursor-bridge) `v0.2.2` 与本机 fork 增补；底层引擎直接使用 [kingchen95272025/cursor-byok-enhanced](https://github.com/kingchen95272025/cursor-byok-enhanced)（其本身基于 [leookun/cursor-byok v1.0.1](https://github.com/leookun/cursor-byok/tree/v1.0.1) 归档版的独立分支），构建时固定克隆其对应引擎标签（当前 `engine-0.2.40`），不再对上游打补丁；Linux 适配参考 [Ice0828/magpie-agent-cursor-bridge-linux](https://github.com/Ice0828/magpie-agent-cursor-bridge-linux)
+- **本仓库定位**：公开增强版，GitHub topic 已标记 `magpie-plugin`；可从 Magpie 插件页安装 `github:kingchen95272025/magpie-agent-cursor-bridge-enhanced#v0.2.91`，也支持本机源码安装
 - **变更记录**：[CHANGELOG.md](CHANGELOG.md)
 
 ---
@@ -53,16 +53,32 @@ Grok Build 的 Agent / Composer 默认只认自家订阅与官方后端。通过
 | Magpie 模型目录同步（每 15 秒） | ✅ |
 | 模型选择器隐藏 Grok Build Auto（仅桥接目录模式） | ✅ |
 | Grok Build 官方模型与 Magpie 模型共存（控制台开关，默认关闭） | ✅ 0.2.40 |
-| 控制台「请求协议」诊断（显示 HTTP/1.1 的实际原因） | ✅ 0.2.42 |
+| 控制台「请求协议」诊断（新旧日志来源；显示实际协议与原因） | ✅ 0.2.77 |
+| 请求协议选择：自动 / HTTP/1.1 / HTTP/1.0 / HTTP/2（兼容新旧客户端） | ✅ 0.2.77（引擎 0.2.31） |
+| 协议切换双向动态自适应：控制台与 Grok Build 内切换均无需重启 | ✅ 0.2.78 |
+| 控制台请求协议日志读取防老化（尾部反向扫描，不再回退头部旧记录） | ✅ 0.2.81 |
 | 模型显示名短名化（`Opus` 而非三段长名） | ✅ 0.2.4 |
+| 控制台模型顺序同步 Grok Build 菜单（选中模型改为显式默认，不再强制置顶） | ✅ 0.2.79（引擎 0.2.32） |
+| 控制台模型表按 `modelOrder` 渲染并标注未连接模型 | ✅ 0.2.79 |
 | 运行模式：默认 / 轻量（SQLite 不落盘） | ✅ 0.2.6 |
 | Multitask 后台子代理完成后父代理接管 | ✅ 0.2.7 |
 | 子代理模式：异步后台 / 同步阻塞 | ✅ 0.2.8 |
+| Task / Multitask 子代理继承推理强度、Fast 与上下文档位（同模型继承父代理，跨模型按 Task Models 设置） | ✅ 0.2.82（引擎 0.2.34） |
 | 数据库管理：分类统计 / 分级清理 / VACUUM | ✅ 0.2.10 |
 | 数据库清理前备份 / `quick_check` | ✅ 0.2.24 |
 | 自动保留策略（调用日志 / 历史会话，在线分批） | ✅ 0.2.26 |
 | 日志尾部 / 错误归类 / 脱敏诊断包（`data/diagnostics`） | ✅ 0.2.26 |
 | Grok Build 版本探测与兼容提示 | ✅ 0.2.27 |
+| Windows 非默认安装目录（如 D 盘）Grok Build 版本检测（注册表 / 开始菜单 / 启动入口清单） | ✅ 0.2.83 |
+| 首次安装 / 插件升级自动初始化并启动后台（无需手动点「启动」） | ✅ 0.2.84 |
+| 无供应商模型待机启动（引擎允许空模型目录并挂代理，后续配置模型自动热同步） | ✅ 0.2.84（引擎 0.2.35） |
+| 引擎发布体积优化与 gzip 压缩分发（无感知升级，CA / 配置不变） | ✅ 0.2.85（引擎 0.2.36） |
+| Grok Build 3.34.23 / 3.35.4 HTTP/1.1 模式 Agent WebSocket 兼容（「正在重新连接…」修复） | ✅ 0.2.86（引擎 0.2.37） |
+| 内嵌控制台「端口设置」改为页内说明（修复 Magpie Windows 点击后空白/返回失败）；`magpie web` 代理访问与访问日志 | ✅ 0.2.87 |
+| Auto-Review Run Mode（官方分类器直通 / 控制台选择 Magpie 模型本地分类；失败按 fail-closed 转手动审批） | ✅ 0.2.88（引擎 0.2.38） |
+| 独立 Agents Window 的 Remote-SSH 经本机 Magpie 推理（反向隧道 + 远端环境同步） | ✅ 0.2.89 |
+| 修复 checkpoint system 消息编码为数组导致切回官方模型继续会话报 `System message content must be a string, got array`（旧会话先用 Magpie 发一轮刷新） | ✅ 0.2.90（引擎 0.2.40） |
+| 修复停止桥接后残留 `agent-env` 导致官方模型仍走旧代理端口、反复重连（issue #37） | ✅ 0.2.91 |
 | 分层自检（代理 / 证书 / 网关 / 模型） | ✅ 0.2.27 |
 | 模型隐藏 / 搜索 / 单模型测试 | ✅ 0.2.27 |
 | 最近调用接口与错误视图 | ✅ 0.2.28 |
@@ -86,6 +102,8 @@ Grok Build 的 Agent / Composer 默认只认自家订阅与官方后端。通过
 | Grok Build 3.27 本地循环开关回退 | ✅ 上游 0.2.2 |
 | Agents Window（Molten）走桥接代理 | ✅ 0.2.46 |
 | Statsig gate 键与客户端哈希一致（`h*31+c` 十进制） | ✅ 0.2.46 |
+| Agent Review（bugbot；官方模型或指定 Magpie 模型） | ✅ 0.2.77（引擎 0.2.31；本地 review、预算档位、自定义提示词与三协议入口） |
+| Remote-SSH 窗口的 Agent 经本机 Magpie 推理 | ✅ 0.2.73（命名档案写入本机路由；Private Inference 除外） |
 | Tab 补全 / 行内补全 | 沿用 Grok Build 原路径 |
 
 ---
@@ -196,7 +214,8 @@ Grok Build 请求里的 `requested_model.model_id` 是桥接生成的 `model_has
 ```text
 ~/.local/share/magpie-cursor-bridge/
   agent.js、package.json          # 注册到 Magpie 的稳定插件入口
-  releases/版本-随机后缀/          # 完整版本目录（含 bin/runtime）
+  releases/版本-随机后缀/          # 完整版本目录（含下载的引擎与 bin/runtime）
+  engine-cache/平台/              # 原生引擎下载缓存（激活后只保留当前版本）
 ~/.config/magpie-cursor-bridge/
   connection.json                 # Magpie 写入的私有连接配置（含网关 key）
   effective.json                  # 当前生效的模型目录快照
@@ -235,10 +254,10 @@ Grok Build 请求里的 `requested_model.model_id` 是桥接生成的 `model_has
 从 Magpie 插件页安装（推荐）——在 **Magpie → Plugins** 添加固定版本地址：
 
 ```text
-github:kingchen95272025/magpie-agent-cursor-bridge-enhanced#v0.2.51
+github:kingchen95272025/magpie-agent-cursor-bridge-enhanced#v0.2.91
 ```
 
-安装后在终端运行一次包内初始化：
+从 Magpie 插件页安装或升级后，插件宿主会在首次安装或版本变化时**自动执行初始化并启动后台服务**，无需先手动点「启动」；未配置供应商模型时原生引擎也会以「等待模型」就绪运行，之后在 Magpie 添加供应商并连接模型即可自动热同步。若自动初始化失败，控制台会显示失败原因，可点「启动」重试。也可以在终端手动运行一次包内初始化：
 
 ```sh
 bash "$HOME/.config/magpie/plugins/node_modules/magpie-agent-cursor-bridge/setup.command"
@@ -253,15 +272,17 @@ bash setup.command
 
 初始化会：
 
-1. 校验二进制摘要与版本配对（`integrity.json` 分别固定插件版本 `version` 与随包引擎版本 `engineVersion`；个别平台未随包重建时用 `platformEngineVersions` 单独固定，分平台摘要见 `platforms`）；
+1. 校验源码载荷与版本一致性，并按当前平台下载原生引擎（GitHub Release 资产）：用 `integrity.json` 的 `platforms[key]` 做 SHA-256 校验、用 `engineVersion` 校验 `--version`；源码 `bin/` 或 `engine-cache/` 中已有可信引擎时优先复用。离线/镜像安装可把资产放到 `CURSOR_BRIDGE_ENGINE_ASSET_DIR` 指定目录；
 2. 复用已有证书，或在首次安装时生成本机 CA 并完成平台信任：macOS 请求系统授权、Windows 加入本机 Root、Linux 写入 Grok Build `argv.json` 并尽力导入用户 NSS 库；
 3. 把完整版本目录 stage 到 `releases/0.2.46-xxxxxx`；载荷、引擎与运行时都未变化时直接复用已有目录，各平台只保留当前激活的 release；
 4. 把 `~/.local/share/magpie-cursor-bridge` 注册为本地 Magpie 插件；
 5. 停止旧后台、切换服务定义（LaunchAgent / 启动文件夹或 Run 注册表项 / systemd 用户单元）、启动新后台。
 
-完成后在 **Magpie → Agents** 选择 **Grok Build（Cursor）· Magpie Bridge** 和一个模型，再重启 Grok Build。也可以直接在插件控制台的「连接模型」卡片中从 Magpie 模型目录选择并点「连接并启动」：控制台会调用 Magpie 的 agent 接口写入连接，随后自动拉起原生引擎；首次安装时连后台服务也一并启动。**未选择模型时原生引擎显示「等待连接」属于正常待机（省电）状态，不是故障**，选择模型后数秒内会变为「运行中」。
+> 首次初始化会下载 gzip 压缩后的当前平台引擎（约 11.6–14.6 MB，解压后约 33.7–44.0 MB，视平台）；下载失败时安装器会打印资产 URL 与离线目录提示。引擎按 `engineVersion` 命名缓存，插件升级但引擎未重建时不会重复下载。
 
-Windows x64 不必使用终端：在 Magpie 的 **Grok Build（Cursor）· Magpie Bridge** 行菜单打开「桥接控制台」，点「启动」即可，等价于在包目录执行 `node install.js setup`。Windows 的差异：
+完成后在 **Magpie → Agents** 选择 **Grok Build（Cursor）· Magpie Bridge** 和一个模型，再重启 Grok Build。也可以直接在插件控制台的「连接模型」卡片中从 Magpie 模型目录选择并点「连接模型」：控制台会调用 Magpie 的 agent 接口写入连接，模型随后自动同步到 Grok Build 菜单（引擎已在运行，无需重启）。**尚未配置供应商或未选择模型时，桥接仍会启动原生引擎并挂好代理，状态显示「等待模型」，这不是故障**；之后配置并连接模型，数秒内自动变为「已连接」。
+
+Windows x64 不必使用终端：从 Magpie 插件页安装或升级后会自动调用 `install.js setup` 初始化并启动；需要手动重试或修复时，在 Magpie 的 **Grok Build（Cursor）· Magpie Bridge** 行菜单打开「桥接控制台」，点「启动」即可，等价于在包目录执行 `node install.js setup`。Windows 的差异：
 
 1. 随包引擎只把 **LocalMachine Root** 里的证书视为已受信任，因此证书会加入本机「受信任的根证书颁发机构」，首次启动弹出一次 UAC 管理员确认；之后不再询问。若取消授权，控制台会提示证书未受信任。
 2. 登录自启优先写入 `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\local.magpie.cursor-bridge.vbs`（通过 WScript 隐藏窗口启动），普通用户即可安装与卸载。若该文件被安全软件拦截/删除，安装器会改用 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 注册表项，命令指向安装目录下同样隐藏窗口的 `supervisor-launch.vbs`；两种方式都不可用时只提示警告并继续启动后台，setup 不会失败。重跑 setup 或点「启动」会重新尝试启动文件夹方式并清理兜底项。
@@ -271,7 +292,7 @@ Windows x64 不必使用终端：在 Magpie 的 **Grok Build（Cursor）· Magpi
 6. Magpie 的 Agent 沙箱在 Windows 下拿不到进程环境，`connection.json` 实际由 Magpie 展开 `~` 写入 `%USERPROFILE%\.config\magpie-cursor-bridge\`；后台会同时读取该位置与 `%APPDATA%\magpie-cursor-bridge\`，无需手动复制。后台状态、数据库与 release 仍在 `%APPDATA%` / `%LOCALAPPDATA%`。
 7. Agents Window 的环境注入不走 shell rc（Windows 不解析登录 shell 环境），而是接管当前用户「开始」菜单中的 Grok Build 快捷方式：`wscript.exe` 运行隐藏启动器，启动器每次启动时读取桥接维护的 `agent-env.cmd` 并注入代理/证书变量后再启动 Cursor.exe。首次安装后请从「开始」菜单启动 Grok Build；任务栏固定项与桌面快捷方式不会被改写（详见 3.11）。
 
-Linux x64/arm64 同样可以在控制台点「启动」或在包目录执行 `bash setup.command`。Linux 的差异：
+Linux x64/arm64 安装或升级后同样会自动初始化并启动；需要手动重试时可在控制台点「启动」或在包目录执行 `bash setup.command`。Linux 的差异：
 
 1. 后台由 **systemd 用户单元** `~/.config/systemd/user/local.magpie.cursor-bridge.service` 守护（`Restart=on-failure`，登录自启），日志追加到 `supervisor.log` / `supervisor-error.log`，也可用 `journalctl --user -u local.magpie.cursor-bridge` 查看。
 2. 当 `systemctl --user` 不可用（容器、未启用 systemd 的 WSL、精简发行版）时，安装器**回退为分离进程**立即启动 supervisor，并保留单元文件；下次登录若 systemd 用户实例可用，会自动接管。控制台「后台服务」此时显示「ready」或「stopped」，实际运行状态以「后台监视器」的 PID 为准。
@@ -313,20 +334,21 @@ Magpie 的代理卡片内部是内置 UI，插件无法把控件插进那张卡�
 
 控制台提供：
 
-- **启动**：macOS / Linux 运行 `bash setup.command`（校验包、stage 新版本、切换 LaunchAgent 或 systemd 用户单元）；Windows 运行 `install.js setup`（写入启动文件夹或 Run 注册表项、结束旧后台、经按需计划任务启动新后台）
+- **启动**：macOS / Linux 运行 `bash setup.command`（校验包、stage 新版本、切换 LaunchAgent 或 systemd 用户单元）；Windows 运行 `install.js setup`（写入启动文件夹或 Run 注册表项、结束旧后台、经按需计划任务启动新后台）。首次安装或插件升级后会自动执行一次，无需手动点击；手动点「启动」用于重试或修复
 - **停止**：停止 supervisor 与原生引擎、还原 Grok Build 代理设置；不卸载服务、不删除数据，再次点「启动」即可恢复
 - **状态**：macOS / Linux 为 `bash setup.command status`，Windows 为 `install.js status`，同时刷新运行概览
 - **重启**：终止 supervisor 与原生引擎后重新执行「启动」；macOS 额外 `launchctl bootout`，Linux 额外 `systemctl --user stop`
+- **强制重置**：桥接无法启动时的兜底按钮，弹窗确认后执行：停止后台服务（macOS `launchctl bootout`、Linux `systemctl --user stop`、Windows 结束计划任务与进程）→ 扫描并结束所有来自本桥接 release 目录的残留 supervisor / 原生引擎进程（pid 文件丢失也能清理）→ 把 `status.json`、`effective.json`、`agent-env`、`settings-journal.json`、`supervisor.lock` 备份到 `~/.config/magpie-cursor-bridge/backups/reset-<时间戳>/` → 尽力还原 Grok Build 的代理设置（`settings.json` 本身语法损坏时不阻塞启动，只给出提示）→ 删除上述运行态文件 → 重新执行「启动」。模型连接（`connection.json`）、可编辑参数（`bridge-settings.json`）、数据库与日志都会保留
 - **运行模式**：默认模式 / 轻量模式。轻量模式让原生引擎使用进程内存中的 SQLite（shared-cache），不写 `data/bridge.db`；切换后 supervisor 在 2 秒内自动重启引擎，当前对话可能中断一次。轻量模式会沿用上次的代理端口（端口占用时回退随机），避免 Grok Build 因端口变化而需要重启。
 - **可编辑参数**：折叠卡片，默认收起，点击标题或右侧箭头展开；收起时标题右侧显示当前运行模式（如「默认模式 · 展开编辑」）。展开后按「运行与引擎 / 接管与集成 / 模型与日志 / 数据保留」四组多行排列，每项旁的 `?` 悬浮显示说明、点击可固定（再点或点击空白处关闭）。参数包括模型目录同步间隔（默认 15 秒）、网关断线容错（默认 60 秒）、引擎日志上限（默认 4 MiB）、调用日志保留（默认 7 天，0=不自动清理）、历史会话保留（默认 0=不自动清理）、接管 Orca 聊天（默认开启）、显示 Grok Build 官方模型（默认关闭），写入 `~/.config/magpie-cursor-bridge/bridge-settings.json`。运行模式与同步间隔、容错在下一轮循环生效（模式变更会重启引擎）；日志上限在下次后台启动时生效；保留策略由 supervisor 启动独立子进程后台分批执行，数据库操作不占用主循环、不中断对话、不执行 VACUUM，结果写入 `retention.json` 并显示在控制台「自动清理」一栏。`orcaTakeover` 是持久意图：保存后立即应用，Orca 运行中则在它退出后由 supervisor 自动完成，重跑 setup 也遵循该值。
-- **模型显示名、顺序与隐藏**：控制台独立的「模型显示名」折叠卡片（默认收起，展开才读取模型目录）中，每个模型一行：拖动行首 `⋮⋮` 调整顺序、勾选「菜单」决定是否在 Grok Build 中显示、填写显示名、行内「保存」只更新该行名称；「测试」向 Magpie 网关发送一条极短请求并显示延迟；顶部搜索框可按模型 ID 或名称过滤；底部「保存全部」一次保存名称、顺序与隐藏项。配置写入 `bridge-settings.json` 的 `modelNames`、`modelOrder` 与 `modelHidden`，只影响传给引擎的目录，模型 ID、路由、计费与连接语义不变；当前选中的模型即使被隐藏也始终保留，避免路由失效。保存后 supervisor 更新 `effective.json`，引擎热更新模型目录，约 2–4 秒生效。
+- **模型显示名、顺序、隐藏与请求格式**：控制台独立的「模型显示名」折叠卡片（默认收起，展开才读取模型目录）中，每个模型一行：拖动行首 `⋮⋮` 调整顺序、勾选「菜单」决定是否在 Grok Build 中显示、填写显示名、选择请求格式（未设置 / OpenAI chat-completions / Responses / Anthropic）、行内「保存」只更新该行名称；「测试」向 Magpie 网关发送一条极短请求并显示延迟；顶部搜索框可按模型 ID 或名称过滤；底部「保存全部」一次保存名称、顺序、隐藏项与请求格式。表格行顺序按 `modelOrder` 渲染（与 Grok Build 菜单一致，未列入的按目录顺序跟随）；不在 Magpie 已选/连接目录（`pickedModels`）中的模型显示「未连接」徽标，不会出现在 Grok Build 菜单，需先在 Magpie 的 Agents 页面为 Grok Build 勾选；Grok Build 自带 Settings → Models 的开关是 Cursor 本地状态，独立于本卡片的「菜单」勾选（关闭的模型会被 Cursor 排到列表末尾并隐藏）；当前连接选中的模型作为默认模型（引擎 0.2.32 起通过显式默认模型提供，不再强制排在菜单第一位）。配置写入 `bridge-settings.json` 的 `modelNames`、`modelOrder`、`modelHidden` 与 `modelEndpoints`，只影响传给引擎的目录，模型 ID、路由、计费与连接语义不变；请求格式未设置时保持桥接默认（OpenAI Responses 协议），只有显式选择后才改变该模型的协议；选择 Anthropic 时桥接只做协议映射，不额外附加 thinking 或 effort，思考档位仍由 Cursor 请求决定；模型 ID 由请求 URL 参与计算，切换请求格式后会重新生成该模型的 ID，保存后需到 Grok Build（Cursor）的模型菜单刷新列表，并在新会话中重新选择模型，否则会出现 Unknown model ID；当前选中的模型即使被隐藏也始终保留，避免路由失效。保存后 supervisor 更新 `effective.json`，引擎热更新模型目录，约 2–4 秒生效。
 - **快捷入口**：配置目录、数据目录、诊断目录、`engine.log`、`supervisor.log`、`supervisor-error.log`、安装目录、插件目录。
 - **日志与诊断**：折叠卡片可读取三类日志的尾部（100–1000 行），按证书、端口、网关、协议、连接停滞、启动超时、代理改动归类并给出操作建议；Windows 后台没有控制台，supervisor 的启动、重启、网关告警与错误会镜像写入 `supervisor.log` / `supervisor-error.log`（4 MiB 轮转），同样可在此读取；「导出诊断包」把状态、设置、版本、平台、保留结果与脱敏日志写入 `data/diagnostics/diagnostics-<时间>.json`，并返回文件路径。
 - **Grok Build 存储**：折叠卡片浏览 Grok Build 自己的 `globalStorage/state.vscdb`（不是桥接的 `bridge.db`），用于查清几十 GB 的库到底花在哪里。概览显示文件 / WAL / 页数 / 空闲页与会话总数；会话列表按 `composerHeaders` 的索引读取，可按项目（`workspaceStorage/*/workspace.json` 映射到真实路径）、主会话 / 子代理 / 归档筛选，可按最近 7 天 / 1 个月 / 3 个月 / 半年 / 一年、早于 7 天 / 1 个月 / 3 个月 / 半年或自定义起止日期筛选，也可按已命名 / 未命名与 agent / chat / multitask 模式筛选；筛选区带标签、统一外观并可一键重置，默认每页 10 条（可选 10 / 20 / 50 / 100），分页显示「第 X / Y 页」；每行显示 8 位会话 ID（悬停看完整值）与会话体积（列表先渲染，体积随后一次请求合并计算并缓存 5 分钟，不阻塞浏览）；点击「打开」在弹窗中以 Grok Build Chat 式布局查看会话（用户消息气泡、助手正文、工具单行摘要）：按 `bubbleId:<composerId>:` 前缀读取消息，流式快照（`/s:<n>`）只计数不列出，Agent 工具调用（`call_*`）默认以单行「动词 + 目标」显示（读取 文件名、搜索文件 glob、执行命令 命令行、子代理 描述），点击展开参数与结果，取消「显示工具调用」可只看对话；不设分页，滚动到底自动追加，首屏不足一屏时自动补足；点击「查看原文」在弹窗中查看格式化 JSON（单条服务端截断 512 KB）。体积诊断按 Grok Build 官方的 8 个前缀类别统计，**打开面板不会扫盘**：小类点击即精确统计，`Agent 内容块 / 会话数据 / 消息正文 / 文件检查点` 默认用 1/16 十六进制分桶采样估算（约 15–30 秒），也可选择精确统计（内容块类可能数分钟），结果缓存 2 分钟。会话列表支持勾选（含全选当前页）后批量删除，也可按当前筛选「删除筛选结果」（单次上限 100 个会话）；删除前弹窗会统计行数、体积、数据库大小与磁盘可用，并要求勾选「已完全退出 Grok Build」加输入「删除」确认，服务端还会再检测一次 Grok Build 进程，运行中直接拒绝。删除范围只限会话自身的数据键（含消息、检查点、请求上下文、代码差异与 `composerHeaders` 行），不触碰 `agentKv:blob`；空间需要「清理与压缩」中的 VACUUM 才会释放，执行前校验临时空间并在完成后显示释放量。卡片底部的「官方清理入口」列出 Grok Build 命令面板中的 `Developer: Delete Old Chats`、`Developer: GC Agent KV Blobs`、`Developer: Reclaim Free Space` 并说明其保护范围，本面板不代为执行官方命令。浏览与统计优先用 `-readonly` 连接：Grok Build 运行中可直接查看；Grok Build 退出后其 `-wal` / `-shm` 会被清理，此时自动回退为带 `PRAGMA query_only` 的只读语义连接（语句层拒绝任何写入），因此关闭 Grok Build 后仍能浏览、选择并删除会话。删除与压缩是显式写操作，执行前强制检测 Grok Build 进程，运行中直接拒绝。
 - **最近调用**：`GET /api/calls?limit=25&errors=1` 读取 `llm_calls` 最近 25/50/100 条，返回时间、模型、状态、耗时、token（入/出/总）与脱敏错误摘要；只读查询走 `created_at_ms` 索引，不扫描请求正文。控制台不展示该数据，需要时直接调接口。
 - **版本更新**：控制台「检查更新」每次点击都强制查询 GitHub latest Release（10 秒内重复点击复用结果），结果统一用弹窗展示——已是最新、发现新版本或检查失败，均不再走顶部信息条。弹窗以「当前版本 → 最新版本」对比显示，并带发布日期；发现新版本时点「立即升级并重启」，源码安装（origin 匹配本仓库）会执行 `git fetch` + `--ff-only` 合并 tag + `setup.command` 自动重启后台，失败原因显示在弹窗内，`--ff-only` 遇到本地改动冲突会拒绝合并而不是覆盖。其他安装方式提供 Release 页面入口。GitHub API 限流或不可达时自动回退到 Release 网页重定向取版本号，不消耗 API 配额；版本比对只看当前运行实例与 GitHub Release，不读取插件市场索引。
 - **分层自检**：同卡片中的「运行自检」依次检查插件版本、Magpie 连接、引擎 PID、代理端口、MITM 证书链路、网关目录，以及可选的极短模型请求（默认勾选，可能计费）。结果以检查表显示并给出失败层；它覆盖到模型层，Grok Build 的 Bidi/RunSSE 原生往返仍由构建侧的 `magpie_smoke` 示例覆盖。
-- **Grok Build 版本**：控制台读取本机 Grok Build 安装版本，与已实测范围 3.28.x–3.33.4 比较；超出范围显示「未验证」并提示先运行自检。
+- **Grok Build 版本**：控制台读取本机 Grok Build 安装版本，与已实测范围 3.28.x–3.35.4 比较；超出范围显示「未验证」并提示先运行自检。
 
 控制服务只监听 `127.0.0.1:3580`（可在引导页修改，约 2 秒切换），每次启动生成随机口令，并校验 `Host` 与 `Origin`。它由 Magpie 插件宿主拉起，**后台桥接停止时仍能点「启动」**。`magpie web`（浏览器远程）下无法访问本机环回地址，控制台不可用。顶部「刷新页面」右侧的 GitHub 链接通过本机默认浏览器打开本项目仓库；地址取自 `package.json` 的 `homepage` / `repository`，未配置时自动隐藏。
 
@@ -385,18 +407,27 @@ bash setup.command uninstall
 | 现象 | 原因 | 处理 |
 |---|---|---|
 | Composer 提示 “Connection stalled” | 协议不兼容（如 3.29+ 的 `data_binary`） | 确认运行版本 ≥ 0.2.3 |
+| Remote-SSH 窗口能选 Magpie 模型，发送后一直等待或报 `ECONNREFUSED 127.0.0.1:<代理端口>` | 远端 Agent Host 访问了服务器自己的回环地址 | 检查 [Remote-SSH 本机路由](#312-remote-ssh-本机路由)，在远程 IDE 窗口运行 `Developer: Reload Window` |
+| 独立 Agents Window 连接 Remote-SSH 后选 Magpie 模型报 `Unknown model ID` / `AI Model Not Found` | 远端智能体主机在服务器上直连 Cursor API，不读取 IDE 的 `remoteInferenceRoute` | 展开控制台「Remote-SSH（独立 Agents Window）」卡片启用对应主机并完全退出重开 Agents Window；详见 [3.13 节](#313-独立-agents-window-的-remote-ssh-本机路由)；密码/2FA 主机可按该节手动配置 |
 | 模型菜单为空 | 目录未同步 / Magpie 网关不可达 | 查 `status.json`、`engine.log`，确认 Magpie 在运行 |
+| 选 Magpie 模型后必然失败：`llm_calls` 是 49–63 ms 的 502（空响应体），Magpie `usage.jsonl` 零记录 | 引擎发往本机 Magpie（`127.0.0.1:3425`）的请求被系统代理（Clash/mihomo 等）劫走；Rust 客户端没有浏览器的隐式 loopback 例外 | 升级到 0.2.66+ 并**重启桥接**（引擎子进程只在启动时读取环境变量），引擎会带上 `NO_PROXY=127.0.0.1,localhost,::1`。仍复现时用 `RUST_LOG=debug` 启动引擎，检查是否出现 `proxy(...) intercepts 'http://127.0.0.1:3425/'` |
 | Grok Build 订阅的 Claude 等官方模型不在菜单里 | 「显示 Grok Build 官方模型」默认关闭，桥接只发布 Magpie 目录 | 控制台 → 可编辑参数 → 接管与集成 → 显示 Grok Build 官方模型 → 开启；引擎重启后**完全退出并重启 Grok Build**（仅重载窗口不够） |
-| 为什么 Grok Build 的请求是 HTTP/1.1？能改回 HTTP/2 吗 | 桥接依赖 HTTP/1.1，Grok Build 的 AI 请求才会经过本地代理；此外 Grok Build 服务端可能下发 `http2Config=FORCE_ALL_DISABLED`（`server_force_all`），优先级高于客户端设置，删掉 `cursor.general.disableHttp2` 也仍然是 HTTP/1.1 | 看控制台概览的「请求协议」：显示「HTTP/1.1 · Grok Build 服务端强制」表示由 Grok Build 策略决定，不是桥接限制；无需手动修改该设置 |
+| 为什么 Grok Build 的请求是 HTTP/1.1？能改回 HTTP/2 吗 | 控制台「可编辑参数 → 运行与引擎 → 请求协议选择」默认「自动」：不改写 Cursor 两键、也不强制服务端配置，跟随 Grok Build 默认（3.34+ 实测为 HTTP/2）；需要兜底时可显式选择「HTTP/1.1（SSE）」。「HTTP/1.0（轮询）」走 `RunPoll`，旧版客户端不支持轮询时自动回退 HTTP/1.1 SSE。引擎 0.2.31 已支持 h2 双向流 `AgentService/Run`（含 gzip Connect 帧）、`RunPoll` 与上游 h2 透传 | 切换动态生效，无需手动重启：控制台写入设置键后扩展宿主热切换传输，桥接自动重载 `grok-agents` daemon（约 2–4 秒）；在 Grok Build 设置中切换 HTTP Compatibility Mode 也会被自动采纳并同步到控制台与后台，引擎始终跟随客户端、不因协议切换重启。控制台「请求协议」读取 3.34+ 结构化日志、`grok-agents` daemon 日志与旧版 Agent Host 网络日志，显示实际协议、原因与数据来源（两者不一致时以 daemon 启动参数为准） |
+| 新版 Grok Build（3.34.23 / 3.35.4）一直停在「正在重新连接…」，Magpie 只看到被取消的 499 请求 | 客户端在 HTTP/1.1 兼容模式下把 `AgentService/Run` 改走 Agent WebSocket（`wss://api2.cursor.sh/agent/v1/run`），旧引擎未拦截，升级被转发到 Cursor 官方 | 升级到 0.2.86（引擎 0.2.37）；临时可把「请求协议选择」改为「HTTP/2」并重启引擎，完全退出并重开 Grok Build |
 | 开启「显示 Grok Build 官方模型」后仍只有 Magpie 模型 | Grok Build 未登录、官方目录请求失败或离线，已回退本地目录 | 确认 Grok Build 已登录且能正常使用官方模型；查看 `engine.log` 中的 `Cursor catalog upstream unavailable` / `merge failed` |
 | 官方模型与 Magpie 模型如何区分计费 | 官方模型无角标，按 Grok Build 订阅计费；Magpie 模型带 `MAGPIE` 角标，按 Magpie 计费 | 以菜单中是否带 `MAGPIE` 角标为准；不确定时先切到 Magpie 模型 |
 | 关闭官方模型后 Auto 消失 | 桥接目录模式会隐藏 Grok Build 内置 Auto | 属预期；需要 Auto 时开启「显示 Grok Build 官方模型」 |
 | 控制台点「保存」没有任何反应（尤其是在 Magpie 内嵌页中） | Magpie 用 `sandbox="allow-scripts"`（不含 `allow-forms`）承载插件页面，浏览器会跳过表单提交、`submit` 事件不触发；0.2.40 及更早的保存按钮依赖表单提交 | 升级到 0.2.41+ 并刷新控制台页面（旧页面仍是旧按钮）；按钮已改为普通点击事件，回车也可保存 |
+| 在 Magpie 内嵌控制台点「端口设置」后页面空白/连接失败；在独立浏览器里点它只返回上一页 | Magpie 插件页是 sandbox iframe，跳到 `127.0.0.1` 后在 Windows 变成跨源 OOPIF，`history.back()` 返回 `wails.localhost` 的插件页会走网络并报 `ERR_CONNECTION_REFUSED`；独立浏览器没有上一条插件页历史 | 升级到 0.2.87+：「端口设置」改为页内弹窗说明，在 Magpie 的插件选项/插件页的端口设置卡片中修改 `controlPort`；临时可直接用浏览器打开 `http://127.0.0.1:3580/` |
+| Run Mode 选择 Auto-Review 后所有动作都要求手动审批（未订阅 / 官方分类器不可用） | 默认使用 Cursor 官方分类器，未订阅 / 401 / 超时会按 fail-closed 转手动审批，不会自动放行 | 在控制台「Auto-Review」卡片把分类器来源改为「Magpie 模型」并选择模型后保存，引擎自动重启生效 |
+| Magpie 内打开桥接控制台空白，但浏览器打开 `http://127.0.0.1:3580/` 正常 | 控制服务正常，问题在 Magpie 插件页 iframe 的加载/渲染；可能是首次打开等待插件宿主、WebView2 profile/环境变量异常，或点过「端口设置」后返回失败 | 先等 10 秒看是否出现「页面停止工作」；完全退出重开 Magpie；确认没有异常的 `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`；升级 0.2.87+ 后在 `app.log` 搜索 `[cursor-bridge-control] console page requested` 确认内嵌页是否请求到控制服务；临时直接用浏览器控制台 |
 | Windows：保存时提示「文件正被其他程序占用」 | 后台每 2 秒轮询设置文件，杀毒扫描或句柄滞留会让替换瞬间失败 | 0.2.41+ 已自动重试；仍失败时稍后重试，或把安装目录加入杀毒软件排除项 |
 | 切换「显示 Grok Build 官方模型」后短暂断流 | 切换会就地重启引擎（约 3–4 秒），进行中的对话可能中断一次 | 属预期；等状态卡片「模型目录」不再显示「切换中」后继续对话 |
 | 提示未登录 / `ERROR_NOT_LOGGED_IN` | 非 AI 请求被转发到 Grok Build 官方，属预期 | 忽略；不影响 Agent 对话 |
-| 修改代理后桥接暂停 | 检测到外部程序改动 `http.proxy` | 在 Magpie 中断开后重新连接 |
+| 修改代理后桥接暂停 | 检测到外部程序改动 `http.proxy` 或 `http.noProxy` | 在 Magpie 中断开后重新连接；连接期间不要手动修改这两个键，尤其不要清空 `http.noProxy` 的桥接过滤结果 |
 | 更新后仍是旧行为 | 后台未切换 | 重跑 `setup.command`，必要时重启 Grok Build |
+| 切回官方模型 / 混用模型继续对话时报 `System message content must be a string, got array` | 旧版引擎（0.2.39 及以前）把 checkpoint 的 system 消息写成数组 | 升级到 0.2.90（引擎 0.2.40）；旧的受影响会话先用任一 Magpie 模型发送一轮（如「继续」）刷新 checkpoint，再切回官方模型；新建会话无需额外操作 |
+| 点「停止」后官方模型仍反复重连，或登录环境仍带旧桥接代理 | 0.2.90 及以前强杀 supervisor 时 `agent-env` 未清理，`agents-window` 钩子继续注入旧 `HTTPS_PROXY` | 升级到 0.2.91；临时可删除 `~/.config/magpie-cursor-bridge/agent-env` 后完全退出并重新打开 Grok Build |
 | Agent 行菜单没有「桥接控制台」 | 插件宿主仍加载旧清单 | 在 Magpie 插件页关闭再开启本插件，或重启 Magpie |
 | 从其他 Agent 行打开控制台被提示 | `magpie.actions` 对全部 Agent 行生效 | 从 Grok Build（Cursor）· Magpie Bridge 行打开，或直接用侧栏插件页 |
 | 控制台打不开 / 端口被占用 | 控制服务未启动或端口冲突 | 在引导页修改控制端口后重试；确认插件处于开启状态 |
@@ -416,7 +447,7 @@ bash setup.command uninstall
 | Windows 日志出现 `EADDRINUSE` 或 agent id 重复 | Magpie 插件列表登记了两份本插件 | 在 Magpie 插件页保留一份，移除 `%LOCALAPPDATA%\magpie-cursor-bridge` 或仓库路径的其余登记 |
 | Windows 控制台「后台服务」显示未加载 | 登录自启文件被删除，或从未完成「启动」 | 检查 `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\local.magpie.cursor-bridge.vbs`；若曾因安全软件拦截而回退，另查 `reg query HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v local.magpie.cursor-bridge`。重新点「启动」会重新注册 |
 | Windows setup 提示「启动文件夹自启动不可用」 | 安全软件拦截 Startup 目录中的 `.vbs` | 属预期回退：安装器改用 `HKCU` Run 注册表项，后台照常启动；若同时提示「未能注册登录自启动」，把安装目录加入安全软件白名单后重跑 setup 或点「启动」 |
-| Intel Mac 提示缺少引擎 | 包内缺少 `bin/darwin-x64` 产物 | 使用 v0.2.31+ 版本；或在 Apple Silicon 上运行 `scripts/build-native-macos-x64.sh` 重新构建并更新 `integrity.json` |
+| Intel Mac 提示缺少引擎 | 对应平台的 Release 资产下载失败，或 `integrity.json` 未配置该平台 | 检查网络/代理后重跑 `setup.command`；或把 `cursor-magpie-bridge-<engineVersion>-darwin-x64` 放到 `CURSOR_BRIDGE_ENGINE_ASSET_DIR` 指定目录；也可运行 `scripts/build-native-macos-x64.sh` 本地构建 |
 | Cursor CLI 仍走官方后端 | 未通过包装器启动，或桥接断开 | 用 `cursor-agent-bridge` 启动；确认控制台「Cursor CLI 接管」中环境文件为「已写入」 |
 | Grok CLI 菜单没有 Magpie 模型 | 未接管、桥接未连接，或 `config.toml` 中已有手动定义的 `magpie-*` 模型 | 在控制台「Grok CLI 接管」中点「接管 Grok CLI」；确认状态为「已接管」且配置文件路径正确 |
 | Grok CLI 菜单只有 Magpie 模型，找不到 grok-4.7 | Grok 2.0.9 的目录行为：存在自定义模型时不再请求官方目录 | 属预期；官方模型可用 `grok -m grok-4.7` 或 `/model grok-4.7`；点「恢复官方配置」可完全回到官方菜单 |
@@ -492,7 +523,7 @@ fi
 
 0.2.47 起升级路径与运行态都有兜底：
 
-- **无需重跑 setup**：`magpie plugin update` 只替换插件文件，不会执行 `setup.command`；supervisor 现在每次启动都会幂等补齐 Agents Window 钩子（内容相同则不重写 rc 文件）。控制台「重新注入 Agents Window 环境」可手动触发，与「接管 Cursor CLI」开关互不影响。
+- **无需手动重跑 setup**：`magpie plugin update` 只替换插件文件，不会执行 `setup.command`；0.2.84 起插件宿主检测到首次安装或版本变化会自动执行初始化并重启后台；supervisor 每次启动也会幂等补齐 Agents Window 钩子（内容相同则不重写 rc 文件）。控制台「重新注入 Agents Window 环境」可手动触发，与「接管 Cursor CLI」开关互不影响。
 - **运行态诊断**：「Agents Window」一行直接读取 `grok-agents` 进程（新版本没有独立 daemon 时回退到 Grok Build 自身进程），显示是否运行、是否带 `--local-loop`、环境里有没有 `HTTPS_PROXY` / `NODE_EXTRA_CA_CERTS`，以及 Statsig 缓存中的 `agent_host_local_loop`。状态为「daemon 未走代理」「local-loop 未关闭」时，按提示修复后完全退出并重开 Grok Build；只有直连、没有桥接连接时显示提示（仅 Cursor API 域名经 MITM，其他 443 直连属正常）。
 - **旧缓存兜底**：若 3.32.x Beta 的 Statsig 缓存仍为 `true`，点「修复 local-loop」写入 `feature-flag-overrides.json`（原文件备份为 `.cursor-bridge.bak`，卸载时自动恢复或移除桥接创建的文件）。这是显式操作，桥接不会静默修改 Grok Build 数据目录。
 - 修复后必须**完全退出（Cmd+Q）并重开 Grok Build**；仅关闭窗口或重载窗口不会让 daemon 重建环境。
@@ -506,6 +537,79 @@ Windows 的 Grok Build 不会解析登录 shell 环境（日志中的 `resolveSh
 - 没有可接管的每用户快捷方式时，创建「Grok Build (Magpie Bridge)」兜底入口；控制台提供「安装/修复 Windows 启动入口」与「恢复 Windows 官方入口」。卸载按清单恢复备份并删除启动器。
 - 不改系统代理、不改全局用户环境、不需要管理员权限、不改官方二进制。任务栏固定项、桌面快捷方式与 ProgramData 下的所有用户入口不会被改写；从这些位置启动 Grok Build 不会注入（检测到所有用户入口时控制台会提示）。安全软件拦截 VBS/PowerShell 时入口不可用，setup 会报告原因。
 - Windows 的「Agents Window」运行态诊断读取 daemon pid 文件与命令行、按 PID 统计 TCP 连接（代理端口 vs 443），并读取 Windows 版 Statsig 缓存（`~/.cursor/statsig-cache.json`、`~/.grok/build-desktop/cloud-blobs`、`~/.molten-glass/cloud-blobs`）。Beta 模式读取独立的 `grok-agents` daemon；Default 模式由应用内 Node 服务托管 agent host，没有独立进程时按 Grok Build 自身进程的连接统计，观测到桥接连接同样显示「已生效」；「修复 local-loop」同样可用，修复后仍需完全退出并重开 Grok Build。
+
+### 3.12 Remote-SSH 本机路由
+
+用本机 Grok Build 的 IDE 打开 GPU 服务器目录时，模型菜单可以在本机加载，右侧 Agent 的请求却可能从服务器发出。服务器的 `127.0.0.1` 访问不到本机代理。
+
+桥接连接后会把本机用户设置中缺省或为 `auto` 的 `cursorAgentHost.remoteInferenceRoute` 临时设为 `always`。远端 Agent Host 通过编辑器现有连接把 AgentService 请求交给本机，随后由本机代理转给 Magpie。文件操作和终端命令仍在远程工作区执行。无需在服务器上安装 Magpie、复制密钥或证书，也无需设置 SSH 反向端口转发。
+
+1. 在本机启动桥接，确认本地 IDE 可以正常对话。
+2. 在已经打开的远程 IDE 窗口执行 `Developer: Reload Window`。Agent Host 启动时才读取路由设置。
+3. 在右侧 Agent 新建对话，选 Magpie 模型发送短消息。检查本机控制台的最近调用或 `engine.log` 中的 `routing Cursor Run` 和 `Run ended`。
+
+本地窗口忽略该选项。默认档案和已关联 Remote-SSH 工作区的命名档案会分别读取用户设置。桥接只在已有的命名档案设置文件中管理这一个键，使用共享设置的档案沿用默认档案。改动会影响同一档案下支持此选项的远程 IDE 窗口。
+
+桥接保留显式的 `never` 和 `always`；连接期间改成其他值或删除此项也会保留，断开时恢复桥接改过的值，已打开的窗口需再次重载。若某个档案的 `settings.json` 不可写，本次连接会跳过该档案并在日志中提示，重新连接后重试，其余接管不受影响。若某台主机仍失败，请检查远程设置和工作区设置是否覆盖了本机选项。
+
+此功能依赖编辑器内置的 [AgentService 本机路由](https://forum.cursor.com/t/cant-use-cursor-agent-with-ssh/171811)，不适用于远程 CLI。Private Inference 环境会忽略 `always`。独立 [Agents Window](https://forum.cursor.com/t/stuck-on-reconnecting-your-message-will-send-once-connected-while-connected-to-ssh-or-container/180082) 与 IDE 右侧 Agent 的网络路径可能不同。
+
+独立 Agents Window 的 Remote-SSH 使用另一条网络路径，需要按下一节配置反向隧道接管。
+
+---
+
+### 3.13 独立 Agents Window 的 Remote-SSH 本机路由
+
+独立 Agents Window 连接 Remote-SSH 时，远端智能体主机（agent host daemon）运行在服务器上，并从服务器网络直接访问 Cursor API；它不读取 IDE 的 `settings.json`，也不支持 `cursorAgentHost.remoteInferenceRoute`（该路由目前只在 IDE 右侧 Agent 中生效）。本地模型菜单仍能选到 Magpie 模型，但远端会返回 `AI Model Not Found / Unknown model ID`。Cursor 官方表示正在为独立窗口补齐该能力。
+
+桥接提供可选的反向隧道接管（默认关闭，按主机显式启用）：
+
+- 控制台展开 **Remote-SSH（独立 Agents Window）** 卡片；主机会从本机 `~/.ssh/config`（含 `Include`）和独立 Agents Window 用过的 SSH 主机中列出；
+- 对启用的主机，后台运行独立的 `ssh -N -R 127.0.0.1:<远端端口>:127.0.0.1:<本机代理端口>` 隧道（默认远端端口 18672，可在卡片中修改；仅监听远端回环地址）；
+- 通过本机 `ssh` 把桥接 CA 写入远端 `~/.magpie-cursor-bridge/ca.crt`，并在远端当前生效的 bash 登录 profile（`~/.bash_profile` / `~/.bash_login` / `~/.profile`，均不存在时创建 `~/.bash_profile`）维护带标记的代理环境块；
+- 代理环境块先用 `/dev/tcp` 检查远端隧道端口，只有隧道在线时才导出 `HTTPS_PROXY` / `HTTP_PROXY` / `NODE_USE_ENV_PROXY` / `NODE_EXTRA_CA_CERTS` / `NO_PROXY`，因此桥接关闭或未连接时远端仍直接访问官方模型，不会指向死代理；
+- 停用主机或卸载桥接时，后台会通过 `ssh` 移除远端标记块与 CA（失败会在控制台或卸载输出中提示）。
+
+使用步骤：
+
+1. 确认本机可用无交互 SSH 登录远端（密钥或 ssh-agent）；远端有 bash，`sshd` 允许 TCP 转发（`AllowTcpForwarding yes`，默认开启），且远端端口 18672 未被占用（可在卡片修改）。
+2. 本机桥接处于连接状态。打开控制台「Remote-SSH（独立 Agents Window）」卡片，点目标主机「启用」；数秒内隧道启动并显示「远端环境已同步」。
+3. **完全退出并重开 Agents Window**（或断开重连该 SSH 主机），让远端 daemon 重新读取登录 profile。
+4. 在独立 Agents Window 的 SSH 会话里选带 `MAGPIE` 角标的模型发送消息；本机 `engine.log` 应出现 `routing Cursor Run to BYOK provider` 与 `Run ended outcome=Completed`。
+
+限制与说明：
+
+- 首次配置、修改远端端口、或远端 profile/CA 被修改后，都需要重新连接 Agents Window / 重开 Agents Window；断开桥接不会自动结束已打开的远端 SSE 会话，若桥接停止后远端会话报错，重连主机即可恢复官方直连。
+- 仅启用显式选中的主机；修改远端配置需要本机以密钥/agent 无交互登录远端。使用密码或交互 2FA 的主机请按下方手动方案在远端执行一次。
+- 远端进程以 bash 登录 shell 启动；`sh -l` 回退（无 bash）时不会导出代理变量。远端已有的 `NODE_EXTRA_CA_CERTS` 会被桥接设置覆盖，需要同时信任其他 CA 时请自行合并。
+- 本机代理端口变化时隧道会自动重建，远端端口不变，无需重新同步 profile；远端端口变化会重新同步 profile 并重建隧道。
+- 上游 Cursor 可能在未来版本为独立 Agents Window 实现原生本机路由；若已支持，可在卡片停用/移除本机配置，或改用官方方案。
+
+**手动 / 密码认证主机方案**（与自动方案等价，仅配置一次）：
+
+1. 本机桥接运行中，记下状态里的本机代理端口（默认 `18671`）。在远程服务器上保持一条反向隧道（或在 `~/.ssh/config` 对应 Host 加入 `RemoteForward 127.0.0.1:18672 127.0.0.1:18671` 后重连；后者多个 SSH 连接并存时可能端口占用，失败时保留一条即可）：
+
+   ```sh
+   ssh -N -T -o ServerAliveInterval=15 -o ServerAliveCountMax=3 \
+     -R 127.0.0.1:18672:127.0.0.1:18671 <你的主机别名>
+   ```
+
+2. 把本机 CA 复制到远端（路径：macOS/Linux `~/.config/magpie-cursor-bridge/data/ca/ca.crt`，Windows `%APPDATA%\magpie-cursor-bridge\data\ca\ca.crt`），保存为远端 `~/.magpie-cursor-bridge/ca.crt`（目录 700、文件 600）。
+3. 在远端当前生效的 bash 登录 profile 末尾追加（保持 `exec 9<>`，不要使用 fd 3；Molten 的连接脚本依赖 fd 3 传递 stdin）：
+
+   ```sh
+   # >>> magpie-cursor-bridge remote >>>
+   if [ -n "${BASH_VERSION:-}" ] && (exec 9<>/dev/tcp/127.0.0.1/18672) 2>/dev/null; then
+     export HTTPS_PROXY="http://127.0.0.1:18672"
+     export HTTP_PROXY="http://127.0.0.1:18672"
+     export NODE_USE_ENV_PROXY=1
+     export NODE_EXTRA_CA_CERTS="$HOME/.magpie-cursor-bridge/ca.crt"
+     export NO_PROXY="127.0.0.1,localhost,::1${NO_PROXY:+,$NO_PROXY}"
+   fi
+   # <<< magpie-cursor-bridge remote <<<
+   ```
+
+4. 完全退出并重开 Agents Window 后使用 Magpie 模型。停用时删除上述标记块、`~/.magpie-cursor-bridge/ca.crt` 并结束隧道进程。
 
 ---
 
@@ -534,26 +638,24 @@ Windows 的 Grok Build 不会解析登录 shell 环境（日志中的 `resolveSh
 │   ├── config.js            # connection.json 校验与 Magpie 模型目录拉取
 │   ├── compatibility.js     # Grok Build（Cursor）/ Cursor CLI 已实测范围与版本比较
 │   ├── cursor-agent.js      # Cursor CLI 探测、agent-env 与 cursor-agent-bridge 包装器
+│   ├── remote-ssh.js        # 独立 Agents Window Remote-SSH 反向隧道与远端环境同步
 │   ├── grok-cli.js          # Grok CLI 自定义模型端点注入与撤销
 │   ├── windows-launch.js    # Windows 启动入口：开始菜单快捷方式接管、VBS 启动器与环境注入
 │   ├── bridge-settings.js   # 可编辑参数（运行模式、保留策略、模型显示名/顺序/隐藏）
 │   ├── supervisor.js        # 引擎启停/重启/断线容错状态机（依赖注入，可测试）
 │   ├── install.js           # 版本配对、证书、release stage、LaunchAgent / systemd 单元
+│   ├── engine-assets.js     # 按平台解析/下载/校验原生引擎（Release 资产或本地目录）
 │   └── settings.js          # Grok Build settings.json 的原子写与代理恢复
-├── bin/cursor-magpie-bridge # macOS arm64 编译产物（Rust，历史布局）
-├── bin/darwin-x64/          # macOS Intel 引擎
-├── bin/win32-x64/           # Windows x64 引擎
-├── bin/linux-x64|arm64/     # Linux 引擎（按架构分目录）
-├── source.patch             # 相对上游 v1.0.1 的全部源码改动
-├── source-linux.patch       # Linux 专属补丁：argv.json / NSS 用户级信任判定
-├── scripts/build-native.sh  # macOS arm64：克隆上游 → 应用补丁 → cargo build → 写摘要
+├── bin/                     # 本地构建产物（gitignored；发布时上传为 Release 资产）
+├── scripts/build-native.sh  # macOS arm64：克隆 cursor-byok-enhanced → cargo build → 写摘要
 ├── scripts/build-native-macos-x64.sh # Apple Silicon 上交叉编译 Intel x64
 ├── scripts/build-native-windows.sh        # macOS 上交叉编译 Windows x64
 ├── scripts/build-native-linux.sh          # Linux 原生构建（Linux 主机或容器内）
 ├── scripts/build-native-linux-docker.sh   # macOS/Linux 上用 Docker 构建 x64 + arm64
-├── .github/workflows/test.yml # 三平台 CI：语法检查、测试、源码补丁校验
+├── scripts/upload-engine-assets.sh        # 把五平台引擎上传到对应 GitHub Release
+├── .github/workflows/test.yml # 三平台 CI：语法检查、测试、固定引擎标签校验
 ├── test/                    # Node 测试
-├── integrity.json           # 二进制版本与 SHA-256
+├── integrity.json           # 插件/引擎版本、SHA-256 与 Release 资产计划
 └── CHANGELOG.md
 ```
 
@@ -562,13 +664,14 @@ Windows 的 Grok Build 不会解析登录 shell 环境（日志中的 `resolveSh
 `scripts/build-native.sh` 做的事：
 
 ```text
-1. git clone --branch v1.0.1 --depth 1 leookun/cursor-byok
-2. 校验 HEAD == 2068ab20513288e6a0289d33febe872a30608610
-3. git apply source.patch
-4. cargo build --release --locked -p cursor-server --bin cursor-magpie-bridge
-5. 复制到 bin/，校验 --version 与 package.json 一致
-6. 重写 integrity.json（version + engine + platforms.darwin-arm64）
+1. git clone --branch engine-0.2.40 --depth 1 kingchen95272025/cursor-byok-enhanced
+2. 校验 HEAD == f59c2852e7ebe0eb20c4f2dcc8fcbb6ecdbe9e67
+3. cargo build --release --locked -p cursor-server --bin cursor-magpie-bridge
+4. 复制到 bin/，校验 --version 与 integrity.json 的 engineVersion 一致
+5. 重写 integrity.json（version + engine + platforms.darwin-arm64 + engineAssets.darwin-arm64）
 ```
+
+`engineAssets` 记录该平台资产所在的 Release 与文件名（`cursor-magpie-bridge-<engineVersion>-<平台>.gz`，上传前 gzip 压缩，安装器下载后解压并按 `integrity.json` 的二进制 SHA-256 校验）。安装器按此下载；某平台本次未重建时保留原来的 Release 指向，不会重复上传。
 
 Windows x64 产物在 macOS 上交叉编译：
 
@@ -601,7 +704,7 @@ CURSOR_BRIDGE_LINUX_ARCHES=arm64 bash scripts/build-native-linux-docker.sh
 bash scripts/build-native-linux.sh
 ```
 
-两者都会先应用 `source.patch`，再应用 `source-linux.patch`（含 Linux 信任判定与 vendored OpenSSL 依赖），产出 `bin/linux-<arch>/cursor-magpie-bridge` 并写入 `integrity.json` 的 `platforms.linux-<arch>` 摘要。Docker 方式默认使用 `rust:1-bookworm`（glibc 2.34），可用 `CURSOR_BRIDGE_LINUX_IMAGE` 覆盖镜像；交叉编译的 arm64 产物用 `strings` 校验版本常量，x64 原生产物直接执行 `--version`。Docker 方式使用命名卷缓存 Cargo registry 与 target；切换镜像或需要干净重建时删除 `cursor-bridge-cargo-registry-{x64,arm64}` 与 `cursor-bridge-target-{x64,arm64}` 四个卷。在 Apple Silicon 上构建 `linux/amd64` 建议在 Docker Desktop / OrbStack 中启用 Rosetta，否则会走 QEMU 模拟，耗时显著增加。
+两者都直接克隆 `cursor-byok-enhanced` 的固定标签并构建；Linux target 使用 vendored OpenSSL（`Cargo.lock` 已在引擎仓库锁定），产出 `bin/linux-<arch>/cursor-magpie-bridge` 并写入 `integrity.json` 的 `platforms.linux-<arch>` 摘要。Docker 方式默认使用 `rust:1-bookworm`（glibc 2.34），可用 `CURSOR_BRIDGE_LINUX_IMAGE` 覆盖镜像；交叉编译的 arm64 产物用 `strings` 校验版本常量，x64 原生产物直接执行 `--version`。Docker 方式使用命名卷缓存 Cargo registry 与 target；切换镜像或需要干净重建时删除 `cursor-bridge-cargo-registry-{x64,arm64}` 与 `cursor-bridge-target-{x64,arm64}` 四个卷。在 Apple Silicon 上构建 `linux/amd64` 建议在 Docker Desktop / OrbStack 中启用 Rosetta，否则会走 QEMU 模拟，耗时显著增加。
 
 依赖：Git、Rust/Cargo、Python 3（Windows 交叉编译另需 mingw-w64；macOS x64 交叉编译需 Xcode Command Line Tools；Linux Docker 构建需 Docker）。默认 `CARGO_BUILD_JOBS=2`，可覆盖：
 
@@ -609,45 +712,61 @@ bash scripts/build-native-linux.sh
 CARGO_BUILD_JOBS=4 bash scripts/build-native.sh
 ```
 
-### 4.3 修改协议的正确姿势
+### 4.3 发布引擎资产
 
-**不要直接改编译产物**。所有原生改动都应落在 `source.patch` 中，流程如下：
+二进制不再提交到仓库。创建 Release 后，把本次重建的平台引擎上传为该 Release 的资产：
 
 ```sh
-# 1. 准备一份上游源码
-git clone --branch v1.0.1 --depth 1 https://github.com/leookun/cursor-byok.git /tmp/cursor-byok-src
-cd /tmp/cursor-byok-src
-git apply <项目目录>/source.patch
-
-# 2. 直接编辑源码（例如 server/src/api/cursor/bidi.rs）
-
-# 3. 重新生成完整补丁
-git add -N .
-git diff > <项目目录>/source.patch
-
-# 4. 在全新检出上验证补丁可应用
-git clone --branch v1.0.1 --depth 1 https://github.com/leookun/cursor-byok.git /tmp/verify
-git -C /tmp/verify apply --check <项目目录>/source.patch
+GITHUB_TOKEN_kingchen95272025=... bash scripts/upload-engine-assets.sh vX.Y.Z
 ```
 
-改动涉及版本号时，四处必须同步：
+脚本只上传 `integrity.json.engineAssets.files[key].release == vX.Y.Z` 的平台，逐个校验 SHA-256，并在同名资产存在时先删除。上传完成后，用户运行 `setup.command` 才能自动下载到新引擎；引擎未重建的版本可以不执行。
+
+推荐先建**草稿** Release（draft），再上传，最后发布：
+
+```sh
+RELEASE_ID=<草稿 Release id> bash scripts/upload-engine-assets.sh vX.Y.Z
+```
+
+这样 `vX.Y.Z` tag 只在资产就绪后才创建，用户不会拿到缺资产的版本。
+
+### 4.4 修改引擎的正确姿势
+
+**不要直接改编译产物，也不要在本仓库给上游打补丁**。原生引擎的源码、构建与发布都在 `cursor-byok-enhanced`：
+
+```sh
+# 1. 在引擎仓库修改并验证
+cd cursor-byok-enhanced
+cargo fmt --all && cargo clippy -p cursor-server --all-targets -- -D warnings
+cargo test -p cursor-server
+
+# 2. 提交、提升引擎版本并打标签
+git tag -a engine-0.2.24 -m "cursor-byok-enhanced engine 0.2.24"
+git push origin main engine-0.2.24
+
+# 3. 回到本仓库更新四个构建脚本与 CI 的固定标签/commit
+#    scripts/build-native*.sh、.github/workflows/test.yml
+# 4. 重建五平台引擎，更新 integrity.json 的 engineVersion 与摘要
+# 5. 创建 Release 后上传本次重建的平台资产：scripts/upload-engine-assets.sh vX.Y.Z
+```
+
+插件版本号变更时，三处必须同步：
 
 1. `version.js` 的 `version`（运行时实际读取的版本）
 2. `package.json` 的 `version`
-3. `integrity.json` 的 `version`（`engineVersion` 保持不变，原生引擎源码未改动时）
-4. `server/src/bin/cursor-magpie-bridge.rs` 的三处版本字符串（`--version`、Usage、User-Agent）
+3. `integrity.json` 的 `version`
 
-`verifyPackage` 会同时校验 `version.js`、`package.json`、`integrity.json` 与原生引擎版本，任一不一致都会拒绝安装；测试中的版本断言直接从 `version.js` 读取，无需手改。
+原生引擎版本由引擎仓库的标签与 `server/src/bin/cursor-magpie-bridge.rs` 的三处字符串（`--version`、Usage、User-Agent）决定；本仓库通过 `integrity.json` 的 `engineVersion` 与各平台摘要匹配随包二进制。`verifyPackageFiles` 与 `verifyEngine` 会同时校验 `version.js`、`package.json`、`integrity.json` 与原生引擎版本，任一不一致都会拒绝安装；测试中的版本断言直接从 `version.js` 读取，无需手改。
 
-### 4.4 测试
+### 4.5 测试
 
 ```sh
 node --test test/*.test.js
 ```
 
-覆盖：独立 CA 生成、版本配对与摘要、证书信任流程、release 复用与剪枝、release stage 不覆盖运行中版本、激活失败回退、代理设置恢复、配置校验、连接候选兜底、supervisor 状态机（首次连接、网关断线恢复、模式切换、目录热更新、外部改动暂停、引擎崩溃不触碰代理、目录持续故障保留引擎、连接文件半写入、在线保留策略）、自动清理子进程（参数、结果解析、失败与超时）、数据库清理备份与 `quick_check`、在线保留策略、日志尾部/脱敏/错误归类、Grok Build 版本兼容矩阵、分层自检、模型隐藏与单模型测试、最近调用字段与错误脱敏、版本比较；Windows 额外覆盖启动文件夹、Run 注册表兜底、全部自启动方式被拦截仍继续安装、双形式卸载、按需计划任务优先启动与不可用时回退、隐藏启动器与任务注册/卸载清理、Agents Window 启动入口文本/编码/参数透传、快捷方式接管与恢复、兜底入口与修复状态、真实 cscript 环境注入、Program Files 安装目录发现、应用内 agent host 的桥接连接判定；Linux 额外覆盖 systemd 单元、argv.json 注释保留、NSS 导入与信任标记、无 systemd 回退。
+覆盖：独立 CA 生成、版本配对与摘要、证书信任流程、release 复用与剪枝、release stage 不覆盖运行中版本、激活失败回退、代理设置恢复、配置校验、连接候选兜底、supervisor 状态机（首次连接、网关断线恢复、模式切换、目录热更新、外部改动暂停、引擎崩溃不触碰代理、目录持续故障保留引擎、连接文件半写入、在线保留策略）、自动清理子进程（参数、结果解析、失败与超时）、数据库清理备份与 `quick_check`、在线保留策略、日志尾部/脱敏/错误归类、Grok Build 版本兼容矩阵、分层自检、模型隐藏与单模型测试、最近调用字段与错误脱敏、版本比较；Windows 额外覆盖启动文件夹、Run 注册表兜底、全部自启动方式被拦截仍继续安装、双形式卸载、按需计划任务优先启动与不可用时回退、隐藏启动器与任务注册/卸载清理、Agents Window 启动入口文本/编码/参数透传、快捷方式接管与恢复、兜底入口与修复状态、真实 cscript 环境注入、Program Files 安装目录发现、Windows 非默认安装目录 Grok Build 版本发现与缓存、应用内 agent host 的桥接连接判定；Linux 额外覆盖 systemd 单元、argv.json 注释保留、NSS 导入与信任标记、无 systemd 回退。
 
-GitHub Actions 在 macOS、Ubuntu、Windows 三平台运行同一套语法检查与测试；Linux 额外安装 `sqlite3` 并校验 `source.patch` 与 `source-linux.patch` 可依次应用。
+GitHub Actions 在 macOS、Ubuntu、Windows 三平台运行同一套语法检查与测试；Linux 额外安装 `sqlite3` 并校验固定引擎标签指向预期 commit。
 
 Linux 平台分支可以在 Debian 12 容器内完整验证（构建产物已在 `bin/linux-x64` 与 `bin/linux-arm64`）：
 
@@ -679,7 +798,7 @@ node test/manual-lifecycle.mjs
 | 协议解码失败 | 桥接会把原始报文写到 `$TMPDIR/bidi-dump-<seqno>.bin` |
 | 验证 `data_binary` | 通过代理发送带 `data_binary` 字段的 `BidiAppend`，应返回业务错误而非 `not part of the captured protocol` |
 
-**注意**：默认模式下 `bridge.db` 会持续增长（本机已超过 2 GB），排查时请用 `LIMIT` 限制查询范围；切换到轻量模式后不再写入，但旧文件会保留。调用日志默认保留 7 天、历史会话默认不自动清理，supervisor 会启动独立子进程在线分批删除过期数据（不阻塞引擎与对话），但不会执行 VACUUM；需要立即回收磁盘空间请使用控制台的手动清理。控制台清理前可对非 `vacuum` 范围勾选备份：`sessions` / `all` 默认勾选，`traces` 默认不勾选；备份使用 `VACUUM INTO` 快照写入 `data/backups` 并保留最近 3 份。清理后执行 `PRAGMA quick_check` 并显示结果。
+**注意**：默认模式下 `bridge.db` 会持续增长（本机已超过 2 GB），排查时请用 `LIMIT` 限制查询范围；切换到轻量模式后不再写入，但旧文件会保留。调用日志默认保留 7 天、历史会话默认不自动清理，supervisor 会启动独立子进程在线分批删除过期数据（不阻塞引擎与对话），但不会执行 VACUUM；需要立即回收磁盘空间请使用控制台的手动清理。手动清理在独立后台进程中执行（控制台只负责展示进度），因此刷新页面或重启 Magpie 不会中断任务；弹窗显示备份 / 删除 / 压缩 / 重启阶段与已耗时，重新打开控制台会继续显示进度或结果。控制台清理前可对非 `vacuum` 范围勾选备份：`sessions` / `all` 默认勾选，`traces` 默认不勾选；备份使用 `VACUUM INTO` 快照写入 `data/backups` 并保留最近 3 份。清理后执行 `PRAGMA quick_check` 并显示结果。
 
 ---
 
@@ -788,6 +907,7 @@ let payload = if !request.data_binary.is_empty() {
 ### 致谢
 
 - 原生核心：[leookun/cursor-byok](https://github.com/leookun/cursor-byok) v1.0.1（MIT）
+- 底层引擎（独立项目）：[kingchen95272025/cursor-byok-enhanced](https://github.com/kingchen95272025/cursor-byok-enhanced)（本插件固定标签并直接构建）
 - 插件框架：[nodlles/magpie-agent-cursor-bridge](https://github.com/nodlles/magpie-agent-cursor-bridge) v0.2.2
 - 第三方说明见 `THIRD_PARTY_NOTICES.md`
 

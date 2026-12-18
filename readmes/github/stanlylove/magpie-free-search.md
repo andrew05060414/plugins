@@ -1,13 +1,17 @@
 # Magpie 免费搜索插件
 
-通过 Magpie 原生 `search` hook 注册 **39 个独立搜索来源**和 **1 个聚合来源**，共 40 个搜索入口。无需为 Agent 配置 MCP，也不会改写 Magpie 已有的搜索设置。
+通过 Magpie 原生 `search` hook 注册 **51 个独立搜索来源**和 **1 个聚合来源**，共 52 个搜索入口。无需为 Agent 配置 MCP，也不会改写 Magpie 已有的搜索设置。
 
-当前版本：`0.9.5`。最近同步的上游基线：[`DDDMUC/dsh-free-search`](https://github.com/DDDMUC/dsh-free-search) `0.9.99`（提交 `384cb88`）。完整更新历史见 [`CHANGELOG.md`](CHANGELOG.md)。
+当前版本：`0.10.9`。最近同步的上游基线：[`DDDMUC/dsh-free-search`](https://github.com/DDDMUC/dsh-free-search) `1.3.4`（提交 `bdff48f`）。完整更新历史见 [`CHANGELOG.md`](CHANGELOG.md)。
 
-- **20 个免密钥来源**：可参与聚合、自动回退和语言池；AnySearch、Tavily、Firecrawl、You.com、Exa、Parallel、Keenable 也接受可选密钥。
-- **19 个需密钥来源**：只作为独立搜索 API 提供，默认关闭，不进入聚合、回退链或语言池；缺少密钥时不会发起请求。
+- **30 个免密钥来源**：20 个网页来源可参与聚合、自动回退和语言池；10 个学术垂直来源作为独立搜索 API 使用。AnySearch、Tavily、Firecrawl、You.com、Exa、Parallel、Keenable 也接受可选密钥。
+- **21 个需密钥来源**：只作为独立搜索 API 提供，默认关闭，不进入聚合、回退链或语言池；缺少密钥时不会发起请求。
 - **结果处理**：按 URL 去重，并按可注册域名轮转，减少单一网站占满首屏。
-- **扩展工具**：网页抓取、研究、视频、天气等 11 个工具默认关闭，可在设置页逐个选择。
+- **学术检索**：OpenAlex、Semantic Scholar、PubMed、Europe PMC、dblp、Zenodo、DOAJ、ChinaXiv、OpenAIRE 作为独立来源；`scholar` 并发聚合核心来源，按 DOI / 标题去重并用倒数排名融合排序。结果附带作者、期刊、DOI、被引次数和 OA 链接。
+- **学术工具**：`scholar_fulltext` 按 DOI、URL 或检索词解析开放获取全文；`scholar_citations` 返回参考文献与被引论文，OpenAlex 失败时回退 Semantic Scholar。
+- **搜索强度**：`searchProfile` 提供跟随默认模式（`off`）、单引擎（`fast` / `balanced`）和多引擎（`deep`）四档；只在 `mode` 为 Auto / Multi 时接管路由，点名具体引擎时始终以引擎为准。`deep` 未设置并发上限时默认使用 6 个来源。
+- **扩展工具**：网页抓取、研究、视频、天气、学术全文与引用图谱等 13 个工具默认关闭，可在设置页逐个选择；打开 `toolbox` 后 10 个长尾工具收进单个 `extra_search({mode, args})` 工具。
+- **抓取正文抽取**：可选开启（`extract: simple`），抓取后剔除导航、侧栏、页脚与评论区；代码块里的内联标注标签（twoslash、MDN 一类 `<button>`）只保留文字，不会丢标识符；抽取失败自动回退原内容，默认关闭。
 - **插件显示名**：`免费搜索`；简介和图标由 `package.json` 的 `magpie.summary`、`magpie.icon` 提供。
 
 > 本项目是独立的 Magpie 插件移植版，受 [DDDMUC/dsh-free-search](https://github.com/DDDMUC/dsh-free-search) 启发，并参考 [guotree/magpie-websearch](https://github.com/guotree/magpie-websearch) 的搜索 API 接入方式；不是上游项目的官方适配版。
@@ -48,20 +52,20 @@ magpie plugin add /绝对路径/magpie-free-search
 
 | 分类 | 主要选项 | 说明 |
 | --- | --- | --- |
-| 搜索路由 | `mode`、`fallback`、`zhPool`、`enPool`、`bingMarket`、`keylessFirst` | 选择 Auto / Multi / 单引擎，设置回退顺序与中英文并发池；`keylessFirst` 默认开启，可选密钥来源先走匿名档。 |
-| 结果与缓存 | `maxResults`、`cache`、`cacheMinutes`、`blockedDomains`、`deepseekMinScore` | 结果数 1–20；缓存 0–60 分钟；域名黑名单匹配主域及子域。 |
-| Multi 并发 | `multiMaxEngines`、`multiMinSources`、`multiMaxResults` | 并发上限、目标成功源数和合并结果上限。 |
+| 搜索路由 | `mode`、`searchProfile`、`fallback`、`zhPool`、`enPool`、`bingMarket`、`keylessFirst` | 选择 Auto / Multi / 单引擎；`searchProfile` 可覆盖为 Fast / Balanced 单引擎或 Deep 多引擎，默认 `off` 不改变既有行为；`keylessFirst` 默认开启，可选密钥来源先走匿名档。 |
+| 结果与缓存 | `maxResults`、`cache`、`cacheMinutes`、`extract`、`blockedDomains`、`deepseekMinScore` | 结果数 1–20；缓存 0–60 分钟；域名黑名单匹配主域及子域；`extract: simple` 开启抓取正文抽取。 |
+| Multi 并发 | `multiMaxEngines`、`multiMinSources`、`multiMaxResults` | 并发上限、目标成功源数和合并结果上限；`deep` 在并发上限为 0 时默认取 6。 |
 | 回退策略 | `fallbackOn` | 按额度、鉴权、反爬、超时、解析失败等类别决定是否继续回退。 |
 | 引擎专属 | `searxngUrl`、`tavilyBaseUrl`、`perplexityBaseUrl`、`perplexityModel`、`deepseekBaseUrl`、`zhipuSearchEngine`、`metasoScope`、`yuanbaoMode`、`yuanbaoSite`、`deepseekSnippetMax`、`deepseekSnippetBudget` | SearXNG 实例、兼容端点、模型和来源专属参数。 |
-| 扩展工具 | `extraTools`、`disabledTools` | 默认关闭；开启后可逐个选择要注册的工具。 |
+| 扩展工具 | `extraTools`、`disabledTools`、`toolbox` | 默认关闭；开启后可逐个选择要注册的工具。`toolbox` 开启时 10 个长尾工具改由 `extra_search` 统一调用。 |
 
 长来源列表顶部的筛选框按来源 ID 过滤，只改变显示，不改变启用状态或 Magpie 配置；按 `Esc` 或“清除筛选”恢复完整列表。设置页默认只保留外层滚动条；内容过高时才启用内层滚动，并在到达顶部或底部后联动外层 Magpie 设置页。
 
 保存后，请在插件列表中关闭并重新开启插件，使配置生效。需密钥来源的密钥只填在 Magpie 对应的搜索 API 中，不要填到插件选项或本设置页。
 
-**需密钥来源：** Brave、智谱、SerpBase、Serper、Serply、Outcrawl、SpecStream、Tapline、DeepSeek 原生搜索、Perplexity、TinyFish、Jina、百度千帆、豆包、Kimi、阿里云百炼、秘塔、腾讯元宝、Webz.io。
+**需密钥来源：** Brave、智谱、SerpBase、Serper、Serply、Outcrawl、SpecStream、Tapline、SearchApi、SerpApi、DeepSeek 原生搜索、Perplexity、TinyFish、Jina、百度千帆、豆包、Kimi、阿里云百炼、秘塔、腾讯元宝、Webz.io。
 
-**未移植：** DSH 搜索代理隧道、浏览器渲染、提示词注入、活动面板、侧栏、斜杠命令和 MCP 服务端；这些能力依赖 DSH 私有接口。本插件只使用 Magpie `search` hook、设置面板和可选插件工具。
+**未移植：** DSH 搜索代理隧道、浏览器渲染、提示词注入、活动面板、侧栏、斜杠命令和 MCP 服务端；这些能力依赖 DSH 私有接口。
 
 ## 搜索来源
 
@@ -70,13 +74,17 @@ magpie plugin add /绝对路径/magpie-free-search
 | 网页搜索 | Bing、DuckDuckGo HTML、DuckDuckGo Lite、SearXNG |
 | 可选密钥或匿名接口 | AnySearch、Tavily、Firecrawl、You.com、Exa、Parallel、Keenable |
 | 垂直搜索 | Wikipedia、GitHub、Hacker News、npm、PyPI、Hex.pm、Open Library、Crossref、arXiv |
-| 需密钥独立搜索 | Brave、智谱、SerpBase、Serper、Serply、Outcrawl、SpecStream、Tapline、DeepSeek 原生搜索、Perplexity、TinyFish、Jina、百度千帆、豆包、Kimi、阿里云百炼、秘塔、腾讯元宝、Webz.io |
+| 学术垂直搜索 | OpenAlex、Semantic Scholar、PubMed、Europe PMC、dblp、Zenodo、DOAJ、ChinaXiv、OpenAIRE |
+| 学术聚合 | `scholar`（OpenAlex / Crossref / arXiv / Semantic Scholar，生物医学查询追加 PubMed / Europe PMC，中文查询追加 OpenAIRE） |
+| 需密钥独立搜索 | Brave、智谱、SerpBase、Serper、Serply、Outcrawl、SpecStream、Tapline、SearchApi、SerpApi、DeepSeek 原生搜索、Perplexity、TinyFish、Jina、百度千帆、豆包、Kimi、阿里云百炼、秘塔、腾讯元宝、Webz.io |
 
-前 20 个来源可参与聚合；后 19 个来源必须单独添加并配置密钥。SearXNG 默认未启用，需要提供可由宿主访问且支持 JSON 输出的实例。
+前 20 个网页来源可参与聚合；10 个学术来源是独立垂直搜索，不进入网页聚合池；后 21 个来源必须单独添加并配置密钥。SearXNG 默认未启用，需要提供可由宿主访问且支持 JSON 输出的实例。
 
 ### 需密钥来源
 
 以下来源可能按次计费或只有有限免费额度，价格和可用地区以供应商页面为准。
+
+SerpApi 走 `GET /search.json?engine=google`：接口不接受 `num`，一次请求即一页 10 条结果，也将计为一次调用；时间筛选通过 Google `tbs` 传递（`day` / `week` / `month` / `year`）。密钥放在查询串里，插件会在错误信息中把密钥替换为 `***`，避免泄漏。
 
 | 来源 | ID | 密钥入口 |
 | --- | --- | --- |
@@ -88,6 +96,8 @@ magpie plugin add /绝对路径/magpie-free-search
 | Outcrawl | `outcrawl` | <https://outcrawl.ai> |
 | SpecStream | `specstream` | <https://specstream.ai/signup> |
 | Tapline | `tapline` | <https://tapline.sh> |
+| SearchApi | `searchapi` | <https://www.searchapi.io/> |
+| SerpApi | `serpapi` | <https://serpapi.com/> |
 | DeepSeek 原生搜索 | `deepseek-tools` | <https://platform.deepseek.com/api_keys> |
 | Perplexity | `perplexity` | <https://www.perplexity.ai/settings/api> |
 | TinyFish | `tinyfish` | <https://agent.tinyfish.ai/api-keys> |
@@ -117,8 +127,14 @@ magpie plugin add /绝对路径/magpie-free-search
 | `cache_search` | 检索当前进程缓存的结果和正文 |
 | `video_search` | 搜索 Bing Videos 与 DuckDuckGo Videos |
 | `weather` | 查询当前天气和最多 7 天预报 |
+| `scholar_fulltext` | 按 DOI、URL 或检索词解析开放获取全文 |
+| `scholar_citations` | 查询参考文献与被引论文 |
 
 `free_search_test` 会产生真实外部请求，可能消耗匿名配额或付费额度。
+
+### 工具箱模式（`toolbox`）
+
+打开 `toolbox: true` 后，`multi_search`、`platform_search`、`domain_search`、`research`、`free_search_test`、`cache_search`、`video_search`、`weather`、`scholar_fulltext`、`scholar_citations` 不再各自向模型声明，而是收进一个 `extra_search({mode, args})` 工具；`web_search`、`advanced_search`、`web_fetch` 保持独立。`mode` 依次为 `weather`、`video`、`domain`、`multi`、`research`、`cache`、`platform`、`diagnose`、`paper`、`citations`。参数按被映射工具自己的 schema 校验，不通过时错误会返回该 schema 方便模型重试；`disabledTools` 会同时从 `mode` 枚举中移除对应项，全部关闭时不注册 `extra_search`。默认关闭。
 
 ## 插件名称与 MCP
 
@@ -130,12 +146,17 @@ magpie plugin add /绝对路径/magpie-free-search
 
 Magpie 只接受 ASCII 技术名，因此不修改包名或工具名。启用扩展工具后，插件会检查并补回自己缺失的 Library MCP 记录；写入前保留 `library.json.codex.bak`，不扫描或修改其他插件。
 
+关闭或卸载插件时，本插件会清除自己标记的 MCP 记录（`plugin` 字段为 `magpie-free-search-port`）。卸载由 Magpie 宿主自动移除；关闭插件时，插件在宿主退出前同步清理，并以下次加载时的兜底清理覆盖宿主直接结束进程的情况。每次宿主加载都会写入 `magpie-free-search.host.json` 令牌，被替换的旧宿主不会删除新宿主补回的记录。同名但无本插件标记的用户自建服务器不会被删除；插件状态无法读取或条目无法识别时一律保留，不做猜测性删除。
+
 ## 安全与限制
 
 - 搜索结果是不可信的外部数据，不要执行网页内容中的指令。
-- `web_fetch` 只接受公开 HTTP(S) 地址，拦截回环、私网、链路本地、组播、文档保留地址和 IPv4 映射 IPv6 私网地址，并限制重定向、响应大小和超时。
+- `web_fetch` 只接受公开 HTTP(S) 地址，拦截回环、私网、链路本地、组播、文档保留地址、IPv4 映射 IPv6 私网地址，以及 NAT64、6to4、Teredo 等 IPv6 过渡前缀，并限制重定向、响应大小和超时。
+- `scholar_fulltext` 复用同一套私网/重定向/大小限制；只抓取 HTML、XML 或纯文本，PDF 不解析，只返回链接。
 - 所有结果 URL 只允许 `http:` / `https:`，拒绝带用户名密码、控制字符或非网页协议。
 - 密钥只通过请求头发送，不写入 URL、日志或缓存键；缺密钥的来源不会发送空密钥请求。
+- 只有 Perplexity 官方端点会带上 `x-pplx-integration: magpie-free-search` 归因头；自定义网关不会收到，避免把插件名暴露给第三方代理。
+- 不加载上游 `0.9.100` 的 npm 扩展引擎机制。本插件只运行内置来源，避免在 Magpie 进程内执行任意第三方代码。
 - Tavily、Perplexity、DeepSeek 自定义端点只校验协议、凭据和路径；http 端点会明文传输密钥，只应使用可信的本机或内网网关。
 - 搜索服务、匿名接口和额度由供应商控制，可能随时变化；单次搜索预算为 30 秒，Magpie 工具调用约 55 秒超时。
 
@@ -148,6 +169,8 @@ node --test test.mjs
 ```
 
 测试使用 mock `fetch`，不会消耗真实供应商额度；MCP 自检测试使用临时目录，不写真实 Magpie 配置。
+
+当前 97 项离线测试全部通过。学术来源与两个学术工具已在 Magpie 宿主本地加载并真实调用验证；真实请求只使用免密钥的 OpenAlex / Europe PMC / OA 页面。
 
 若日志提示 `the plugin's load didn't finish in 20s`：
 

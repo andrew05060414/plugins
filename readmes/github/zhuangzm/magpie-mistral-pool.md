@@ -75,7 +75,7 @@ uv tool install --python 3.14 mistral-vibe
 vibe-acp --version
 ```
 
-`vibe-acp` 3.1.5 与 3.2.0 都受支持。3.2.0 把 `PromptResponse.usage` 改成单回合增量，插件按流式累计 `_meta` 记账并兼容两种口径，升级 CLI 后不需要改配置。
+`vibe-acp` 需要 **3.2.0 或更新**。低于下限的隐式副本（`PATH` 上或 `uv tool` 默认位置）会被跳过并打一条 warn，插件随后找下一个候选；`options.vibeAcpPath` / `VIBE_ACP_CMD` 指定的副本不会被替换，只 warn 一次，旧副本的模型目录可能过期、模型会报 `Unknown model`。3.2.0 把 `PromptResponse.usage` 改成单回合增量，插件按流式累计 `_meta` 记账并兼容两种口径，升级 CLI 后不需要改配置。
 
 不手动装也行：在 Magpie 里给这个 provider 点「安装」时，插件会先下载**钉死版本（v3.2.0）且逐个平台校验 SHA-256** 的官方 `vibe-acp` 构建，解包到插件自己的数据目录（`~/.magpie-mistral-pool/vibe-acp/...`，不写进系统 PATH），校验失败绝不落盘、绝不执行；下载失败才回退到 `uv tool install`。你自己用 `uv tool install` 装过、或用 `options.vibeAcpPath` 指定的副本**永远优先**，插件自装的那份只作最后兜底。
 
@@ -97,6 +97,8 @@ vibe-acp --version
 - Magpie 的工具通过回环 Streamable-HTTP MCP server 暴露给 ACP；工具调用以普通 OpenAI `tool_calls` 回到 Magpie，下一条 `role: tool` 消息送回同一个 ACP 会话。
 - 内置 Vibe 工具（例如 `bash`）一律拒绝，只放行 `run_typescript`、`search_tool_functions` 与会话自身的 MCP 工具。
 - 工具耗时超过 `relayAfterMs` 时，桥先回一条 `[MAGPIE_RELAY]` 提示并暴露 `magpie_await_result`，模型等待而不用重跑工具。
+- 请求里的 `tool_choice`（`none` / `required` / 指定工具）会作为一段 `<magpie_tool_choice>` 指令块追加到提示词末尾转发。这是 prompt 级引导，不是协议强制——模型可能不遵守，插件也不据此改变错误语义或引入重试。
+- vibe 3.2.x 把「套餐额度耗尽」也用 `-31001` 上报；当错误带 `data.reason: usage_limit` 时，插件把它映射为 402（含 `resetAt` 明细）。这个映射与能力位、引擎门控无关——纯 `engine: "acp"` 的客户端同样会从 429 变成 402，便于上层按额度语义处理。
 
 ## 选项
 
@@ -121,11 +123,12 @@ vibe-acp --version
 | `sessionsDir` | 按 key 哈希派生 | ACP 会话存储基目录，实际存储根为 `<基目录>/<keyId>/sessions`（默认 `~/.magpie-mistral-pool/<keyId>/sessions`）；它决定系统提示词里的插件路径，运行期间保持稳定 |
 | `sessionRetentionDays` | 30 | 会话存储按 mtime 清理超过 N 天的历史条目（0 关闭） |
 | `maxSavedSessions` | 200 | 会话存储最多保留最新 N 条记录（0 关闭） |
-| `maxReplayBytes` | 4194304 | 冷重建时允许回放的历史字节预算；超过就返回 413 让客户端压缩后重试，绝不静默截断 |
+| `maxReplayBytes` | 随模型窗口（262K / 1M 均为 4194304） | 冷重建时允许回放的历史字节预算，默认 `min(8 MiB, max(4 MiB, 窗口上下文 × 4))`：两档已知模型仍是 4 MiB，更宽的窗口才按线性放大、最多 8 MiB；显式设置优先，但封顶 12 MiB；超过就返回 413 让客户端压缩后重试，绝不静默截断 |
 | `maxImages` | 20 | 单次请求允许携带的内联图片张数；超限直接 413，让 Magpie 网关剥图后重试 |
 | `maxImageBytes` | 8388608 | 单次请求全部内联图片的 base64 累计字节上限（8 MiB）；超限同样 413，绝不静默丢图 |
-| `maxTotalBytes` | 12582912 (+65536) | 文本重放与图片合计的硬上限，默认 `maxReplayBytes + maxImageBytes + 64 KiB`；无图片时跳过该项，避免纯文本卡在边界 |
+| `maxTotalBytes` | 随重放预算派生（4 MiB 时 12582912 + 65536） | 文本重放与图片合计的硬上限，默认 `maxReplayBytes + maxImageBytes + 64 KiB`，所以文本预算随窗口放大时上限一起放大；显式设置优先且不随窗口缩放；无图片时跳过该项，避免纯文本卡在边界 |
 | `firstOutputMs` | 720000 | 首字节预算 |
+| `catalogWaitMs` | 15000 | `session/new` 未提供 thinking 档位时，等待 vibe-acp 下载账号模型目录的窗口；`session/update` 推送档位或目录缓存落盘即提前结束，超时静默沿用静态档位表（不报错、不重试）；`0` 表示不等待，负数或非法值回落默认 |
 | `idleMs` | 300000 | 流式 chunk 之间的空闲预算 |
 | `includeApiSurface` | `false` | 是否放出 `codestral` / `ministral` / `pixtral`；也可在 Magpie 面板的 `Show API-surface models` 开关实时切换 |
 | `contextShaping` | `true` | `auto` / `acp` 向宿主公布 Vibe 压缩阈值减 16K（小窗口按 10% 封顶）后的窗口；`direct` 始终用原始窗口，设 `false` 可整体回退 |
@@ -182,6 +185,7 @@ vibe-acp --version
 - `direct` 引擎不会伪装 Vibe 客户端去够 `$300` 池。
 - `auto` 引擎先吃 **$300 Monthly Vibe**，只在 ACP 不可用（402、没装 CLI、key 属于纯 API、请求的是 API-surface 模型）时才回落 **$30 API 额度**；402 后先冷却 5 min，再由后台计费核对把冷却延长到 `min(reset_at, 6 h)`，额度恢复（重置或开 PAYG）会自动解除。本地原因是 413（含 `REPLAY_OVERFLOW`）、429、400 这类带状态码的错误一律原样返回，既不算额度问题也不回落。
 - 用量卡在 `auto` 下按「这轮实际会扣哪本账」置顶：ACP 可用时是 Vibe，不可用或禁用回落时才翻到 API；`disable_acp_fallback` 打开时始终按 Vibe 计。
+- 非 `auto` 引擎的用量卡按实际扣账标注：`direct` 条目计 **Platform API credits**，`acp` 条目计 **Monthly Vibe**。
 - `/billing/budget` 对缺少 `see_org_inference_usage` 权限的成员可能返回 403；此时降级为只显示套餐，用量卡不会坏。
 
 ## 模型
@@ -189,6 +193,8 @@ vibe-acp --version
 优先用账号实时的 `GET /model-catalog?surface=vibe-code`，失败回落 `GET /models`，再回落内置的 Vibe surface 列表。Vibe（或身份未知）的 key 看不到 `codestral`、`ministral`、`pixtral`（它们走 API surface）；API key 只有在 `options.includeApiSurface: true` 时才看得到。
 
 从 v0.2.6 起，两个实时端点都失败时还会读一份 **Vibe CLI 自己缓存的模型目录**（`<VIBE_HOME>/model_catalog_cache.json`：按账号 map、30 天 TTL、按 id 去重）作为**最后兜底**。它只顶替静态表、绝不覆盖实时结果，命中时同样标 `fellBack`；缓存不存在、半写入或损坏都静默回退到静态表，不影响启动。
+
+从 v0.2.10 起，`auto` / `acp` 引擎的列表还会按**运行中的 CLI 实际提供的模型**收窄：插件把这份列表的 id 签名交给子进程，子进程报告自己的目录时冻结当时的签名，并按 key 落盘到 `<sessionsDir>/<keyId16>/offered-models.json`。只有三条同时成立才收窄——引擎条件选中了这份列表、落盘签名等于刚才算出的签名、列表本身不是回落列表——否则原样返回。收窄后不再列出该账号跑不了的模型（`mistral-vibe-cli-fast` 恒留，`mistral-vibe-cli-latest` / `-with-tools` 随 Medium 进出）；持久化的旧快照不会影响直连引擎。不带 `model` 的请求优先用 offered 里的当前模型，其次 offered 里的第一个，最后才回落到内置默认。
 
 ## 传输
 
@@ -236,7 +242,7 @@ magpie group set <group> stays=session
 
 从 v0.1.4 起，客户端在 context 高位（90%+）触发的压缩改写也不会冷启动：桥接器识别
 "fingerprint 未变、仅历史 digest 变化"的改写，把改写后的全量历史带一段说明回放进
-同一个温热子进程，前缀缓存与进程都保持热态；超过重放预算（v0.1.12 起默认 4 MiB）会显式返回 413
+同一个温热子进程，前缀缓存与进程都保持热态；超过重放预算（v0.2.10 起随模型窗口缩放，两档已知模型仍是 4 MiB）会显式返回 413
 REPLAY_OVERFLOW，不再静默截断把模型留在残缺上下文里。
 
 从 v0.1.5 起，两个残留边界也收口：温热子进程自身上下文顶满（上游返回
@@ -295,7 +301,7 @@ REPLAY_OVERFLOW 拒收，与重放路径口径一致，不再静默截断。
 | `/billing/budget` 403 | 缺少组织用量权限时的预期行为，卡片只显示套餐 |
 | 429 | 走 Magpie 自己的重试语义，插件不发明冷却 |
 | 499 / 会话中断 | 客户端主动取消或其自身超时（网关日志里多数 <200ms 撤回，上游看不到原因）；v0.1.3 起不再杀 ACP 子进程，重试在温热会话上续跑 |
-| 413 REPLAY_OVERFLOW | 客户端压缩后的历史超过 `maxReplayBytes`（默认 4 MiB），或增量路径单条消息放不进同一预算；在客户端侧进一步精简后重试，子进程与缓存保持热态。`auto` 不会把它当额度耗尽去动用 `$30` 池 |
+| 413 REPLAY_OVERFLOW | 客户端压缩后的历史超过 `maxReplayBytes`（默认 4 MiB，v0.2.10 起随窗口最多放大到 8 MiB），或增量路径单条消息放不进同一预算；在客户端侧进一步精简后重试，子进程与缓存保持热态。`auto` 不会把它当额度耗尽去动用 `$30` 池 |
 | 413 IMAGE_BUDGET_EXCEEDED | 单轮内联图片超过 `maxImages`（默认 20 张）或全部图片 base64 累计超过 `maxImageBytes`（默认 8 MiB）；让网关剥掉历史图或换小图后重试，同样不会动用 `$30` 池 |
 | 超时 | 调大 `firstOutputMs` / `idleMs`；首字节前超时是 `TRANSPORT_TIMEOUT_FIRST_OUTPUT`，流卡住是 `TRANSPORT_TIMEOUT_IDLE`；也要确认代理可达 |
 | 代理没生效 | 先看日志里的 `proxy: <source> <url>`，只有 `option` / `environment` / `windows` 才算命中；只配了 PAC 的系统代理不解析，会按直连处理，不确定就直接填 `proxyUrl`。Node 下还需要装 `undici` |

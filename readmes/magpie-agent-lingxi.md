@@ -43,6 +43,29 @@ magpie once: the plugin creates its detection marker on first run.
 1. In magpie: **Agent → WPS 灵犀 → switch it on, pick a model**.
 2. That is all. In 灵犀: **选择其他模型 → 自定义模型 → `magpie/<model>`**.
 
+### Reasoning effort (深度思考)
+
+灵犀 asks its models to reason at a level, one of `minimal`, `low`, `medium`,
+`high`, `xhigh` and `max` (its edit-model dialog's 深度思考; `default` is the
+level the model picks, 关 turns reasoning off). magpie's gateway takes the same
+level from a chat request and fits it to the model, so the plugin only has to
+write it into the entries it syncs. The 灵犀 row on magpie's Agents page
+therefore carries magpie's **effort** field:
+
+- **A level picked there** is written into every model the plugin syncs, once,
+  the first time the sync sees it (or sees it change). The sync records the
+  level it wrote, and after that 灵犀 owns the setting: change 深度思考 in
+  灵犀's edit-model dialog and it sticks instead of being written back — the
+  plugin only takes over again when the level on magpie's page changes.
+- **Nothing picked** (the field's empty first entry) follows whatever 灵犀
+  itself holds for each model: set 深度思考 in 灵犀's edit-model dialog and the
+  sync keeps it.
+- `LINGXI_REASONING_EFFORT=high` (or `none` to turn reasoning off) overrides
+  both for the daemon's lifetime.
+
+A level a model has no entry for goes to the nearest one it does (magpie's own
+fit), and a model that doesn't reason keeps its reasoning off.
+
 The debug port can only be passed when 灵犀 starts. The plugin therefore adds
 `--remote-debugging-port=9222` to the shortcuts that start 灵犀 (desktop, Start
 menu, taskbar, startup folder and the Run key), so a normal start opens the port
@@ -120,6 +143,16 @@ off or removed, or when the magpie gateway has been unreachable for 10 minutes.
   does not by itself perform a sync while 灵犀 is already running without the
   debug port. Start 灵犀 with `launch-lingxi.cmd` first, then toggle the plugin
   off/on (or `magpie lingxi <model>`) to give the daemon a chance to sync.
+- **The effort picked in magpie has no effect (深度思考 stays off)**: the
+  daemon reads magpie's `settings.json` from `$XDG_CONFIG_HOME/magpie` when it
+  is set, and from `~/.config/magpie` otherwise — the same folder magpie's
+  `internal/appdir.Config` names. Before 0.1.7 it read `~/.config/magpie`
+  outright, which on a machine whose `XDG_CONFIG_HOME` is redirected (a
+  portable install, a D: drive setup) is a stale copy without
+  `agentEfforts`: the sync then saw no pick and left every model following
+  灵犀's own level. `daemon.log` shows the level it used
+  (`synced N models at max effort, …`; `at Lingxi's own effort` means no pick
+  was found).
 - **Models show but fail**: check the proxy port in `daemon.log` and that the
   magpie gateway is at `127.0.0.1:3425`.
 - **After a 灵犀 update**: the app may restart without the debug port; run

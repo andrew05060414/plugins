@@ -52,7 +52,7 @@ Magpie 把**所有插件跑在一个共享线程上**，而且会在加载时 `a
 
 模型清单里那些「只在调用日志里出现过、供应商没声明」的模型，也不再多读一遍日志：折叠时顺手收集成 `observedModels`（provider/model → 模型名），重建直接消费这份 map。worker 现在先折叠 usage 再建清单，所以一次重建既不会重复解析 72 MB 日志，也不会把 RSS 顶到半 GB。
 
-实测（本机）：插件函数 **0–1 ms 返回**（评审在旧版本上测到 1376–1950 ms），输入刚变过时的一轮 **4–5 ms**（旧版本 819–1186 ms）。
+实测（本机）：插件函数 **0–1 ms 返回**，输入刚变过时的一轮 **4–5 ms**。
 
 ### 不再按时间重建
 
@@ -76,19 +76,17 @@ Magpie 把**所有插件跑在一个共享线程上**，而且会在加载时 `a
 
 ## 只写你改过的价格
 
-页面保存带一个 `applyToken` 和一份 `priceChanges`。宿主只应用 `priceChanges` 里列出的键；**没有 `priceChanges` 的保存，视为没有价格改动**。
-
-这一点曾经不对：旧代码在 `priceChanges` 缺失时回退到插件自己存的 `customPrices`（整张价格表），于是 1.4.x 页面留下的一个未应用 token，会把整表重新写回去 —— 评审复现 `gpt-5` 从 0.5/4 变回 1.25/10。回退已删除，`index.js` 的 verify 也一并改掉，并有断言守着。
+页面保存带一个 `applyToken` 和一份 `priceChanges`。宿主只应用 `priceChanges` 里列出的键；**没有 `priceChanges` 的保存，视为没有价格改动**，不会回退写入整张价格表（`index.js` 的校验逻辑与自测均有断言守着）。
 
 ## 功能特性
 
 - **按模型聚合展示**：同一原生模型（如 `gemini-3.8-flash`）自动归并为一张卡片，展示所有供应商渠道与重叠图标。
-- **真实用量与 Token 统计**：通过 `usage:day`（全量历史）与 `usage:summary`（today/7d/30d）读取，打开、聚焦与每 30 秒自动刷新。
+- **真实用量与 Token 统计**：页面同时读两个来源 —— 宿主写的网关快照 `page/usage-data.js`（有渠道明细、不截断模型），与宿主 `usage:day from:"all"`（全量口径，含**应用上报**：不经过 magpie 的本地 agent 会话）。总数取全量，模型明细用快照 + 应用上报补全；打开、聚焦与每 30 秒自动刷新。网关口径与 Magpie 用量页一致：`usage.jsonl` 每行算一次请求（换渠道重试的那次不计，失败与取消计入），**Token 含缓存读写**；瓦片副行会标出其中「应用上报」的 Token。
 - **已启用筛选**：一键过滤当前已启用的活跃模型与渠道。
 - **渠道类型筛选**：按 `billingKind=payg` 与 `key.set` 区分「付费 API」和「账号登录」。
 - **多维度排序**：智能排序（在用优先，同档按 Token 降序）、调用次数、Token 消耗、价格高低、渠道数、名称。
 - **模型后缀智能归类**：`-max` / `-auto` / `-official` / `-highspeed` / 日期快照 / `-antidowngrade` 等变体归为一族；`qwen4` 与 `qwen4-max` 这种同名不同价不会被误并。
-- **分时峰谷计价（模型级设置）**：官方价目里真正分时的是 DeepSeek 系模型，默认工作日 09:00-12:00 / 14:00-18:00（Ollama Cloud 为 12:00-18:00 UTC）×2；其他模型全天同价，可在弹窗单独开启并自定义时段与倍率。保存时会汇总同步到 Magpie `providers.json` 的渠道 `rateWindows`（Magpie 只支持渠道级时段，冲突时保持原样并报告）。
+- **分时峰谷计价（模型级设置）**：官方价目里真正分时的是 DeepSeek 系模型，默认工作日 09:00-12:00 / 14:00-18:00（Ollama Cloud 为 20:00-24:00 与 00:00-02:00）×2；其他模型全天同价，可在弹窗单独开启并自定义时段与倍率。保存时写入 Magpie `providers.json` 的 `rateWindows`，**每条窗口都带 `models` 作用域**（只列该渠道里参与峰谷的模型）：Magpie 设置页因此显示具体模型而不是「全部模型」，同渠道其他模型保持平价；关掉某族后其模型会从窗口移除，全部关掉则删除该渠道的 `rateWindows`。
 - **口径提醒**：编辑弹窗顶部常驻横幅与「闲时价 / 高峰价」角标，填高峰价时明确展示 ÷倍率换算；写进 `settings.json` 的始终是闲时价，高峰由 Magpie 的 rateWindows 计费。
 - **账单统计口径切换**：只记录真实 API 花费（订阅/免费渠道 $0）或显示所有渠道等值公价；历史用量按当前 `modelPrices` 重算。
 - **公价自动匹配**：自动比对未定价模型，支持一键填入全部公价。
@@ -106,7 +104,7 @@ Magpie 把**所有插件跑在一个共享线程上**，而且会在加载时 `a
 
 `XDG_*` 只有写成绝对路径才生效（与宿主 `internal/appdir` 的判断一致），相对值会被忽略并回落到主目录。首次运行时 `~/.config/magpie` 尚不存在也会自动创建。
 
-宿主不监听任何端口（没有 `page.service`），只读写文件。
+宿主不监听任何端口（没有 `page.service`），只读写文件；只有 CLI 的 `ui` 子命令会起一个独立控制台，它先探测端口、只绑空闲端口（见下）。
 
 **读权限**：manifest 只声明 `usage:summary` / `usage:day`，不申请 `providers:list`；供应商名称与启用状态由宿主生成进 `page/models-data.js`。
 
@@ -125,30 +123,33 @@ magpie-models-price mode all         # 切换统计口径（全部等值公价�
 magpie-models-price match-public     # 把 models.dev 公价应用到全部未定价模型
 magpie-models-price set <model> <in,out,cache_read,cache_write>
 magpie-models-price reset <model>
-magpie-models-price ui               # 可选独立 Web 控制台（127.0.0.1:3456）
+magpie-models-price ui [--port=N]    # 可选独立 Web 控制台（首选 127.0.0.1:3456，被占用自动顺延）
 ```
+
+### 端口：先探测，只绑空闲端口
+
+`ui` 起的控制台**不会复用**任何已经有人在听的端口。首选端口（`--port=N`，否则 `PORT` 环境变量，默认 `3456`）被占用时，它按 `3456`、`3457`…… 逐个直接 `listen`，落到第一个真正绑上的端口，并把它打印出来：
+
+```
+[magpie-models-price] listening on 127.0.0.1:3459 (preferred 3456)
+✓ 独立控制台已就绪：http://127.0.0.1:3459（首选 3456 被占用，已顺延到 3459）
+```
+
+候选用完（默认 10 个）仍然没有空端口时，直接报错退出，不会静默失败。实际端口也可以问 `GET /__whoami`（等价于 `/health`）：
+
+```json
+{"ok":true,"app":"magpie-models-price","port":3459,"preferred":3456}
+```
+
+`app` 字段是给探测方核对身份用的：端口上答话的是不是本插件，一问便知，不必猜。
 
 ## 开发与测试
 
 ```bash
-node check.js      # 21 组自测：目录解析、保存只写改动、清单与宿主、用量口径、宿主不阻塞、折叠复用、CLI、服务边界、页面 CSP
+node check.js      # 22 组自测：目录解析、保存只写改动、清单与宿主、用量口径、宿主不阻塞、折叠复用、CLI、服务边界（含端口顺延）、页面 CSP
 ```
 
 CI 在 ubuntu / macOS / Windows 三平台 × Node 20/22/24 跑同一套测试，并检查打包产物不含任何本地配置。
-
-## 升级说明
-
-### v2 → v2.1
-
-v2.1.0 把 `index.js` 加回来了，但**不是** v1 的供应商入口：它只答一个空 `config()`，不注册 provider、不监听端口，只做「应用页面保存的价格」和「生成模型清单」。因此：
-
-1. 升级后**不需要**再跑 `npx magpie-models-price sync` 或 `apply`，打开页面即可；
-2. 插件列表仍只显示「页面」徽章，不会多出供应商；
-3. 关掉插件时宿主一起停，不会有残留进程。
-
-### v1 → v2
-
-v2.0.0 移除了旧的 provider 服务端入口与 `providers:list` 权限，插件行不再显示「供应商」徽章。
 
 ## 许可证
 MIT License © zrtzrt

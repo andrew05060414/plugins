@@ -76,6 +76,8 @@ magpie plugin add .
 | CodeArts（`codearts`） | `总积分`（已含基础+赠送，不叠加） |
 | MiniMax Code（`minimax-code`） | `Credits` |
 | QwenWork（`qwenwork`） | 从 `balance` 文字解析：总量 = monthly + long-term，已用 = 总量 − 剩余 |
+| 百度搭子 DuMate（`dumate`） | `Points`（没有 `amount`，已用 = 总量 × 使用百分比） |
+| AutoClaw 国内 (Zhipu)（`autoclaw-cn`） | `积分余额`（总量 = balance + spent，已用 = spent）；该窗口缺失时回退 `本轮消耗` |
 
 新增供应商的做法见 [AGENTS.md](AGENTS.md) 第 5 节。
 

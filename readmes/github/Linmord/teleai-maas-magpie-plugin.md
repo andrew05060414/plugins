@@ -20,7 +20,7 @@
 | Xing4.0-29B-A4B | 无 | 支持 | json_object |
 | TeleChat3-438B-A24B | 无 | 支持 | json_object / json_schema |
 
-模型 id 用小写（与平台 `/v1/models` 一致），发请求时自动转成文档写法。上下文与最大输出按 131072 / 32768 估算，文档未写明。
+模型 id 用小写（与平台 `/v1/models` 一致），发请求时自动转成文档写法。上下文与建议输出按文档「模型设置 - 5.2 模型限制」填写：标准模型（`xing4.0-29b-a4b`、`telechat3-438b-a24b`）上下文 256K、建议输入 ≤192K、建议输出（含思维链）≤64K；`xing4.1-preview` 上下文 1M、建议输入 ≤896K、建议输出（含思维链）≤128K。
 
 ### 视觉与文档解析（chat 形状，插件负责分流）
 
@@ -72,12 +72,84 @@ magpie plugin login teleai-maas
 | 方式 | 拿到 Key | 显示额度 | 说明 |
 | --- | --- | --- | --- |
 | API key only | ✅ | ❌ | 最省事，面板里看不到余量 |
-| API key + console sign-in | ✅（没填就自动领） | ✅ | 开个专用浏览器登控制台，插件读 Cookie |
-| API key + paste cookie | ✅（没填就自动领） | ✅ | 自己贴 `operToken=…`，只要这一段 |
+| API key + console sign-in | ✅（自动建 magpie 应用并领回 Key） | ✅ | 开个专用浏览器登控制台，插件读 Cookie |
+| API key + paste cookie | ✅（同上） | ✅ | 自己贴 `operToken=…`，只要这一段 |
+
+**登录成功后插件会在控制台建一个叫 `magpie` 的应用**（已有就复用），用它自己的 Key 与 appId，不动你手工建的那些。
+
+### 补登控制台（只填了 API Key 时）
+
+`API key only` 登录不碰控制台，所以没有额度数据，额度栏会显示「只填了 API Key · 没有控制台额度数据」。
+
+**之后想补额度，不用重新走完整登录：**
+
+```sh
+magpie quota action teleai-maas console-signin
+```
+
+会弹出一个**只给插件用**的浏览器窗口，在里面登录天翼 AI 控制台。登录成功后：
+
+- 插件读出 Cookie，真去打一次额度接口确认能用；
+- 按账号写进 `config.json`（`consoleSignedIn: true`）；
+- 自动关窗，额度栏刷新后就能看到每个模型的余量。
+
+**不会动这个账号的 API Key 与 appId**，只补额度。
+
+#### 有多个账号时
+
+`teleai-maas` 下挂了不止一个账号时，第一条命令会告诉你有哪几个：
+
+```text
+magpie: teleai-maas has 2 cards with actions: name one,
+        teleai-maas/API key …tNp4 or teleai-maas/API key …1nqd
+```
+
+把账号名接在供应商后面，用 `/` 连起来，**整个参数加引号**（名字里有空格和 `…`）：
+
+```sh
+magpie quota action "teleai-maas/API key …tNp4" console-signin
+```
+
+先看看有哪些账号：
+
+```sh
+magpie quota            # 每个账号一行，名字就在供应商后面
+magpie quota --json     # 给脚本用，带 provider / account 字段
+```
+
+#### 常见问题
+
+| 现象 | 原因 | 怎么办 |
+| --- | --- | --- |
+| `has N cards with actions: name one` | 多个账号，没指定是哪个 | 把 `provider/账号名` 一起写 |
+| `usage: magpie quota action …` | 参数顺序错了 | 顺序是 `<provider>[/<account>] [<action>] [--yes]` |
+| 窗口一闪就没 | profile 里残留旧 Cookie，插件误判已登录 | 插件开窗前会全清，再试一次 |
+| 浏览器打不开 | 系统里没有 Chromium 系浏览器 | 装 Edge / Chrome，或设 `TELEAI_MAAS_BROWSER` 指向绝对路径 |
+| 登录了但查不到额度 | Cookie 无效或控制台掉登录 | 重跑一次，注意要在窗口里真的登录成功 |
+| 额度还是不显示 | 该账号的 `consoleSignedIn` 还是 false | 看 `~/.local/share/teleai-maas/config.json` |
+
+> **GUI 里暂时点不到这个按钮。** 插件在额度卡片上挂了 `auth.action`（`magpie.cardActions` 支持时才挂），但当前版本的 magpie GUI 不渲染 `actions` —— 只有命令行能触发。CLI 里 `magpie quota` 会显示 `▸ Sign in to the console for quota`，那就是它。
+
+#### 代理
+
+补登时浏览器走哪个代理，跟登录时那个设置一样：供应商选项 `browserProxy`，或上次登录时填的值。
+
+```sh
+magpie plugin options <插件目录> '{"browserProxy":"direct"}'
+```
+
+> teleai 是电信国内服务，走境外出口连不上——补登时用 `direct` 或留空（且系统代理关着）。
+
+### 多账号
+
+magpie 支持一个供应商挂多个账号，插件的 Cookie / appId 都**按账号分开存**（`config.json` 的 `accounts` 下，id 由 API Key 的 sha256 前 16 位算出）。
+
+两个账号各自登录控制台，额度不会串；一个账号只填 Key，另一个登录过控制台，前者不会显示后者的额度。
 
 ```sh
 magpie plugin list          # 列出的是插件目录（…\teleai-maas-magpie-plugin  on）
 magpie providers            # teleai-maas  signed in as API key …xxxx
+magpie quota                # 每个账号一行
 ```
 ## 额度显示
 
@@ -101,13 +173,19 @@ teleai-maas · 免费资源包（控制台） · API key …xxxx  subscription
   TeleChat3-438B-A24B  0% (100 / 100 百万Tokens)
   Xing4.0-29B-Intent   0% (100 / 100 百万Tokens)
   Xing4.1-Preview      0% (99.9952 / 100 百万Tokens · 付费 1,000 / 1,000)
+  Xing-VL2.0           0% (99.9987 / 100 百万Tokens)
+  TeleOCR-Parse        0% (4,990 / 5,000 页)
+  Xing-Video2.0        0% (1,195 / 1,200 秒)
+  Xing-Image2.0        2% (983 / 1,000 张)
 ```
 
 每个模型的免费包是**各自 100 百万 Tokens**（不是总共十亿）；`Xing4.1-Preview` 还多一份 1000 的付费包，也会一起显示。
 
 上面这两条命令每次都去控制台取真数。magpie **界面里那张卡片显示的是宿主自己的快照**（`~/.config/magpie/quotas.json`，带时间戳），只有它去刷新时才重新问插件——所以发完消息数字没动是正常的，点一下刷新（或跑一次 `magpie quota`）就对上了。插件这边不做本地缓存。
 
-额度分两个目录拉：`Semantic`（对话模型）与 `Multimodal`（`Xing-VL2.0`、`TeleOCR-Parse`、`TeleOCR-KIE`），合并后一起显示。**单位各不相同**：对话与 VL 是「百万Tokens」，OCR 是「页」「次」；面板按原单位显示，`429 free_pack_exhausted` 的 token 求和只算「Tokens」单位的包——页 / 次的包不会混进去误拦对话，OCR 请求本身也不走 token 额度闸（余量由上游判定）。
+额度分三个目录拉：`Semantic`（对话模型）、`Multimodal`（`Xing-VL2.0`、`TeleOCR-Parse`、`TeleOCR-KIE`）、`MultiGeneration`（`Xing-Video2.0`、`Xing-Image2.0`），合并后一起显示。**单位各不相同**：对话与 VL 是「百万Tokens」，OCR 是「页」「次」，视频是「秒」、图片是「张」；面板按原单位显示，`429 free_pack_exhausted` 的 token 求和只算「Tokens」单位的包——页 / 次 / 秒 / 张的包不会混进去误拦对话，OCR 与生成请求本身也不走 token 额度闸（余量由上游判定）。
+
+> 控制台的资源包叫 `Xing-Video2.0`，插件菜单里的视频模型 id 是 `Xing-Video2.1`——同一项服务，两个地方的版本号写法不同，额度面板按控制台的名字显示。
 
 ### 三种登录方式
 
@@ -115,7 +193,7 @@ teleai-maas · 免费资源包（控制台） · API key …xxxx  subscription
 
 | 方式 | 拿到什么 | 什么时候用 |
 | --- | --- | --- |
-| **API Key** | 只有对话凭证，额度栏直接说「未登录控制台」 | 只想赶紧聊天 |
+| **API Key** | 只有对话凭证，额度栏说「只填了 API Key · 没有控制台额度数据」 | 只想赶紧聊天 |
 | **API Key + 浏览器登录控制台** | Key（那栏可以留空，登录后自动从控制台领回）+ 真实资源包余量 | **推荐**，一次点完 |
 | **API Key + 手动填 Cookie** | 同上，Cookie 自己贴进去 | 浏览器起不来、想用自己日常那个浏览器、或者在没图形界面的机器上 |
 
@@ -126,10 +204,53 @@ teleai-maas · 免费资源包（控制台） · API key …xxxx  subscription
 1. 弹出一个**只给插件用**的浏览器窗口（Edge/Chrome，配置目录在数据目录的 `browser\` 下，跟你日常浏览器完全分开，不读你的记录和登录态）；
 2. 打开天翼 AI 控制台的模型概览页，你在里面登录（密码、短信都行）；
 3. 插件从浏览器里读 Cookie，**真去打一次额度接口**——只有能查到额度才算登录成功；
-4. 顺手调控制台的「应用及API Key」列表（`/teleai-api/surfing-api/change/applicationList`），把这个账号已有的 **API Key 领回来**交给 magpie。已经配过 Key 的保留原来那个，不会被覆盖；控制台里一个应用都没有时会提示你去 `console.teleai.com.cn/application` 点一次创建，再登录就自动拿到了；
-5. 写进 `config.json`、把每个模型的余量打出来、自己关窗。
+4. 找控制台里叫 `magpie` 的应用：有就用它的 Key 与 appId，没有就建一个（`appName=magpie`，公网）。不动你手工建的那些应用；
+5. 按账号写进 `config.json`、把每个模型的余量打出来、自己关窗。
 
 超时（默认 10 分钟）没读到有效登录态就退出，重跑一次即可。只读 Cookie，不碰账号密码，也不上传任何东西。
+
+**浏览器走哪个代理：**
+
+magpie 不向插件暴露它给供应商选的代理，所以插件自己问一次（登录时那一栏），存进 `config.json`，之后开浏览器都按它走：
+
+| 值 | 效果 |
+| --- | --- |
+| 留空 | 跟随系统代理 |
+| `direct` | 完全不走代理 |
+| `http://127.0.0.1:7890` | 走这个 HTTP 代理 |
+| `socks5://127.0.0.1:7890` | 走这个 SOCKS5 代理 |
+
+也可以在供应商选项里设默认：
+
+```sh
+magpie plugin options <插件目录> '{"browserProxy":"socks5://127.0.0.1:7890"}'
+```
+
+> teleai 是电信国内服务，走境外出口连不上——登录时选**直连**或留空（且系统代理关着）。
+
+**关于浏览器路径与跨平台：**
+
+方式二需要本机有一个 Chromium 系浏览器。插件按平台自己找：
+
+| 平台 | 找哪些 |
+| --- | --- |
+| Windows | Edge（系统级 + 用户级）、Chrome（Program Files / Program Files (x86) / LocalAppData） |
+| macOS | `/Applications` 与 `~/Applications` 下的 Edge、Chrome、Chromium、Brave、Vivaldi（取 `.app/Contents/MacOS/` 里那个可执行文件） |
+| Linux | `/usr/bin` 与 `/opt` 下的 `microsoft-edge(-stable/-beta)`、`google-chrome(-stable)`、`chromium`、`chromium-browser`，以及 snap / flatpak 的 Chromium 与 Chrome，`brave-browser`、`vivaldi` |
+
+装在别处就设环境变量指过去，任何平台都行：
+
+```sh
+TELEAI_MAAS_BROWSER=/path/to/chrome        # Linux / macOS
+```
+
+```powershell
+$env:TELEAI_MAAS_BROWSER = "D:\Apps\Chrome\chrome.exe"   # Windows
+```
+
+CDP over WebSocket 本身与平台无关，所以三端用的是同一套登录流程。
+
+> **验证范围**：v0.3.3 的浏览器登录**只在 Windows 11 + Edge 上实测通过**。macOS / Linux 的路径表是按各平台标准安装位置写的，逻辑与 Windows 共用同一份 CDP 代码，但**没有在真机上跑过**——第一次在 Mac/Linux 上用如果报「没找到浏览器」，先设 `TELEAI_MAAS_BROWSER` 指到绝对路径；还是不行就退回方式三（手动贴 Cookie），那条路跟平台无关。
 
 **方式三的流程：**
 
@@ -163,7 +284,7 @@ teleai-maas · 免费资源包（控制台） · API key …xxxx  subscription
 注意：
 
 - 这是控制台的**登录态**，等于账号密码，别外传、别提交到仓库。
-- 登录态会过期（几周量级）。过期后额度那里会显示「未登录控制台」，重跑一次 `login.cmd` 就好。
+- 登录态会过期（几周量级）。过期后额度那里会显示「只填了 API Key」，跑一次 `magpie quota action teleai-maas console-signin` 补上就行。
 - 插件的日志和报错里不会出现这个 Cookie（测试里有专门一条守着），额度缓存文件里也不放它。
 - 查到的结果缓存 60 秒，不会每个请求都去打控制台。
 
@@ -173,13 +294,43 @@ teleai-maas · 免费资源包（控制台） · API key …xxxx  subscription
 
 读不到额度（没登录、控制台挂了、缓存过期）时**不拦**——宁可放行，也不误伤正常请求。
 
+### 供应商设置页的开关
+
+`auth.options` 声明了四个开关，magpie 的「供应商设置」里直接勾，不用改文件。改完立刻生效（每次用到时才读，不缓存），不用重新登录。
+
+| 开关 | 默认 | 作用 |
+| --- | --- | --- |
+| `reclaimKey` | 开 | 浏览器登录后，把这个账号已有的 API Key 领回来存下。关掉后只用你自己填的那把——账号下挂着多个应用时，不会被悄悄换成列表里的第一把 |
+| `syncAppId` | 开 | 写进 `consoleAppId` 的应用 ID 跟着**真正通过上游校验的那把 Key**走，而不是永远取控制台列表第一个。关掉后应用 ID 完全不动，手工配的每次登录都活下来 |
+| `keepProfile` | 开 | 保留专用浏览器配置：下次登录不用再输账号，Cookie 快过期时能无头续期。关掉则每次用一个一次性配置，用完立刻删，本机不留控制台登录态 |
+| `allowOverage` | 关 | 免费包用完继续按量转发。关掉时请求被 429 拦住，不会不知情地产生计费 |
+
+命令行也能设（写进 magpie 的 `plugins.json`，跟界面勾的是同一处）：
+
+```powershell
+magpie plugin options magpie-plugin-teleai-maas '{\"allowOverage\": true}'
+magpie plugin options magpie-plugin-teleai-maas off          # 清空
+```
+
+排障时用环境变量，优先级最高，不用改任何文件：
+
+```powershell
+$env:TELEAI_MAAS_KEEP_PROFILE = "0"   # 这一次登录不留配置
+$env:TELEAI_MAAS_SYNC_APP_ID = "0"    # 这一次不按 Key 同步应用 ID
+```
+
+名字规则：camelCase 或 snake_case 都认；`0/false/no/off` 当假，`1/true/yes/on` 当真。
+
+其余选项（这些只能写文件或环境变量，界面上没有）：
+
 | 选项 | 作用 |
 | --- | --- |
 | `consoleCookie` | 控制台的 Cookie；`login.cmd` 会自动写，也可以手动填 |
-| `allowOverage` | 控制台显示免费包用完时是否继续转发，默认 `false` |
 | `vlTimeoutMs` | Xing-VL2.0 单次请求超时（毫秒），默认 `120000`；流式请求不受它约束 |
 
-优先级：插件选项 > `config.json` > 环境变量（`TELEAI_MAAS_CONSOLE_COOKIE`）；数据目录可以用 `TELEAI_MAAS_DATA` 覆盖，登录用的端口可以用 `TELEAI_LOGIN_PORT` 指定。
+优先级：环境变量 > `plugins.json` 的 `options` > `settings.json` 的 `pluginOptions` > `config.json` > 默认值；数据目录可以用 `TELEAI_MAAS_DATA` 覆盖，登录用的端口可以用 `TELEAI_LOGIN_PORT` 指定。
+
+**为什么不用 `magpie plugin options` 之外还自己读文件：** 宿主的 `magpie.option(provider, key)` 对**没设过**的选项返回 `false`，跟「用户明确关掉」分不开。默认开着的三个开关靠它，用户没动过就会被当成关掉。文件里有这个键才算设过，这是唯一分得清的读法。
 
 ### 那个接口长什么样
 
@@ -194,9 +345,9 @@ cookie: <控制台登录态>
 ```
 
 - `muluRoute` 必填，缺了报「muluRoute和muluRoutes不能同时为空」；
-- 取值是目录路由，概览页路径 `/product/overview/TeleModel/<路由>` 的最后一段。实测可用：`"Semantic"`（4 个对话模型）、`"Multimodal"`（Xing-VL2.0 / TeleOCR-Parse / TeleOCR-KIE）；填 `"TeleModel"` 只回空列表，填别的报「目录路由不存在」；
+- 取值是目录路由，概览页路径 `/product/overview/TeleModel/<路由>` 的最后一段，也是菜单树 `GET /teleai-api/mulu/queryMuluListAll` 里每项的 `muluRoute`。实测可用：`"Semantic"`（文本模型，4 个对话模型）、`"Multimodal"`（多模态理解：Xing-VL2.0 / TeleOCR-Parse / TeleOCR-KIE）、`"MultiGeneration"`（多模态生成：Xing-Video2.0 按秒 / Xing-Image2.0 按张）；`"TeleModel"`（语音）只回空列表，填别的报「目录路由不存在」；
 - 除了 Cookie 别的头都不用给，`AUTH_TOKEN_TY` / `operToken` 留空即可；
-- 响应里每个模型一份 `yuLiangList`：`balanceInit` 总量、`balanceValue` 剩余、`unitName` 单位、`isFree` 是不是免费包；付费包也在里面（`isFree: false`）。
+- 响应里每个模型一份 `yuLiangList`：`balanceInit` 总量、`balanceValue` 剩余、`unitName` 单位、`isFree` 是不是免费包；付费包也在里面（`isFree: false`）。没有 `yuLiangList` 的条目（语音目录里按次计费的功能）插件直接跳过。
 
 ## 图像与视频生成
 
@@ -223,10 +374,32 @@ magpie 宿主对生成类模型只认 OpenAI 的两套协议，插件在 `loader
 - 视觉理解：`xing-vl2.0` 的 chat 请求改写到 `telemm30b/completions`、带 `X-APP-ID`，请求 / 响应原样透传（见「视觉与文档解析」）
 - 文档解析：`TeleOCR-Parse` / `TeleOCR-KIE` 是伪对话模型——从 `messages` 里取图片，转 OCR 端点，结果包成 `chat.completion` 返回
 
+## 入口文件（OpenCode 1.x / 2.x 两份）
+
+`index.mjs` 除了默认导出的插件工厂，还导出 `PROVIDER`（字符串）和 `_internal`（对象）。**OpenCode 1.x 会把 main 的每个导出都当成插件函数，遇到非函数就整包拒绝**，所以入口拆成三个文件：
+
+| 文件 | 谁读 | 内容 |
+| --- | --- | --- |
+| `package.json` 的 `main` → `opencode.mjs` | magpie 宿主、OpenCode 1.x | 只 `export { default as TeleaiMaasPlugin } from "./index.mjs"` |
+| `package.json` 的 `exports["."]` → `opencode2.mjs` | OpenCode 2.x | 社区通用适配器，把 1.x 插件翻译成 `{ id, setup }` |
+| `index.mjs` | 上面两个 | 真正的插件实现 |
+
+`opencode2.mjs` 是 `magpie-community/plugins` 仓库 `scripts/opencode2.mjs` 的**字节级副本**（26 221 字节，SHA-256 `e2cd50b7…4459`），他们的 `scripts/check.mjs` 会逐字节比对，改一个空格就报错。它按 `./opencode.mjs` 的导出来跑插件，所以两个壳必须同时存在。
+
+验证两个入口都能加载：
+
+```sh
+node -e "import('./opencode.mjs').then(m=>console.log(Object.keys(m), Object.values(m).filter(v=>typeof v==='function').length))"
+node -e "import('./opencode2.mjs').then(m=>console.log(m.default.id, typeof m.default.setup))"
+```
+
 ## 开发
 
 ```sh
-node --test          # 97 个用例
+node --test          # 214 个用例，约 2.5 秒
+bun test             # 同一套用例，Bun 1.3 直接跑 node:test
 ```
 
-目录：`index.mjs` 入口（`config` + `auth` + `provider.models` 钩子）；`login.mjs` 登录控制台取 Cookie（`login.cmd` 双击跑）；`lib/models.mjs` 模型表（config / capabilities 两份形态）；`lib/request.mjs` 请求改写；`lib/generate.mjs` 图像 / 视频协议翻译；`lib/console.mjs` 控制台额度 + 从控制台领 API Key；`lib/browser-login.mjs` 用 CDP 开浏览器登控制台读 Cookie；`lib/paths.mjs` 数据目录与 `config.json`。
+**测试不碰真实环境**：每个测试文件把 `TELEAI_MAAS_DATA` 和 `MAGPIE_HOME` 指向临时目录，`action` / `browserSignIn` 都从 `opts.browserSignIn` 取注入点，**不会启动浏览器**。
+
+目录：`opencode.mjs` / `opencode2.mjs` 两个入口壳（见上）；`index.mjs` 实现（`config` + `auth` + `provider.models` 钩子）；`login.mjs` 登录控制台取 Cookie（`login.cmd` 双击跑）；`lib/models.mjs` 模型表（config / capabilities 两份形态）；`lib/request.mjs` 请求改写；`lib/generate.mjs` 图像 / 视频协议翻译；`lib/console.mjs` 控制台额度 + 从控制台领 API Key；`lib/browser-login.mjs` 用 CDP 开浏览器登控制台读 Cookie（含三端浏览器路径表）；`lib/accounts.mjs` 按账号分存；`lib/proxy.mjs` 浏览器代理参数；`lib/options.mjs` 插件开关读取（环境变量 / 工厂选项 / `plugins.json` / `settings.json`）；`lib/paths.mjs` 数据目录与 `config.json`。

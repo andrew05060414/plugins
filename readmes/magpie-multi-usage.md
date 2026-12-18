@@ -2,89 +2,96 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-An open-source, zero-dependency multi-device token usage dashboard plugin for [Magpie](https://github.com/yetone/magpie). Built for running Magpie on multiple machines with independent configs — a primary workstation, headless servers, intermittently online laptops: each device publishes sanitized usage counters to a dedicated private GitHub repository, and any machine can view the combined dashboard without merging configs, exposing gateway ports, or handing Magpie's backup decryption passphrase to a plugin.
+Running separate [Magpie](https://github.com/yetone/magpie) setups across a work laptop, home desktop, and headless Linux servers? View every machine's token usage, cache hit rate, and estimated cost in one dashboard — **no config merging, no backup passphrase, and no exposed local ports**.
 
-## Highlights
+Works out of the box with zero configuration for local usage across Claude Code, Codex, OpenCode, Antigravity, and Gemini CLI, complete with a headless CLI. Whenever you want to combine machines that do not share Magpie's built-in sync, connect a dedicated private GitHub repository in a minute: each device commits only sanitized daily aggregate counters, never prompts, responses, or credentials.
 
-- **Works out of the box**: local usage (gateway requests plus Magpie-discovered Claude Code, OpenCode, Codex, and Antigravity sessions) renders with zero setup.
-- **Independent multi-device aggregation**: the plugin can [sync on a schedule](docs/configuration.md#scheduled-sync) while its service runs. Gateway requests can also trigger publishing on headless `magpie serve` nodes.
+![Multi-Device Usage in Magpie showing a 7-day stacked bar chart with sample data](docs/images/overview-light.png)
+
+> [!NOTE]
+> Magpie's built-in sync (WebDAV / S3 / Azure / GitHub) only combines usage across devices that sync the **same** configuration. If all your devices already share one Magpie sync config, you can simply enable Magpie's built-in usage sync instead.
+
+## Features
+
+- **Zero-setup local dashboard**: Immediately displays local gateway usage and Magpie-discovered sessions (Claude Code, OpenCode, Codex, Antigravity) with hourly **Today** and daily **7d / 30d / All** charts.
+- **Aggregates separate configs cleanly**: Each device publishes to its own folder in a private GitHub repo. Scheduled publishing runs independently of dashboard refreshes, and automatic pulls track freshness for each relay. Verified caches remain available offline. See [scheduled sync](docs/configuration.md#scheduled-sync).
+- **Headless CLI**: Use `magpie-multi-usage` from any terminal to configure settings, test relay permissions, sync snapshots, summarize usage, audit device identities, inspect diagnostics, and tail logs.
+- **Optional diagnostic logging**: Disabled (`"off"`) by default so zero log directories or files are created until you enable it via Settings or CLI.
+- **Privacy-first isolation**: Never reads Magpie backup passphrases or credentials, never writes to `~/.config/magpie`, and stores tokens only in an env var or `0600` credentials file.
+
+Hover over a time point or focus it with the keyboard to see totals and per-model tokens below the chart. The line chart marks that time with a thin guide.
 
 ## Installation
 
-Install directly from GitHub via Magpie's CLI:
+`magpie-multi-usage` is registered in the official [Magpie plugin registry](https://github.com/magpie-community/plugins) and published on npm.
+
+- **Magpie Desktop / `magpie web` (Recommended)**: Open **Plugins → Discover**, search for **Multi-Device Usage** (`magpie-multi-usage`), and click **Install**.
+- **Magpie CLI**:
+
+  ```bash
+  magpie plugin add magpie-multi-usage
+  ```
+
+- **GitHub or local checkout (optional)**:
+
+  ```bash
+  magpie plugin add github:haoyuqi/magpie-multi-usage
+  # Or from a local clone:
+  magpie plugin add /path/to/magpie-multi-usage
+  ```
+
+Open **Multi-Device Usage** (**多端用量**) in the Magpie sidebar — local usage loads automatically with no extra configuration.
+
+## Multi-Device Aggregation Setup
+
+To aggregate usage across machines running independent Magpie configurations:
+
+1. Create a dedicated **Private** GitHub repository (an empty repo works; do not use a public repo or Magpie's own config sync repo).
+2. Create a GitHub **Fine-grained PAT** scoped strictly to that repository (`Contents: Read and write` for publishing devices, or `Contents: Read-only` for viewer-only machines).
+3. Open **Multi-Device Usage → Settings → Sync Repository**, enter the repository and PAT, click **Test connection**, and click **Save and sync**.
+
+For step-by-step GitHub PAT instructions, Settings walkthrough, environment variables, headless `magpie serve` setup, and troubleshooting, see the **[Configuration Guide](docs/configuration.md)**.
+
+## Headless CLI
+
+Manage headless `magpie serve` nodes and run terminal workflows with Node 22+ or Bun:
 
 ```bash
-magpie plugin add github:haoyuqi/magpie-multi-usage
+magpie-multi-usage status
+magpie-multi-usage config set repo owner/magpie-usage-stats
+printf '%s\n' "$GITHUB_PAT" | magpie-multi-usage config set-token --stdin
+magpie-multi-usage test --require-write
+magpie-multi-usage sync --if-stale
+magpie-multi-usage doctor --strict
 ```
 
-Or install from a local clone:
+Diagnostic logging (`<dataDir>/logs/plugin.jsonl`) is **off** by default and can be toggled in **Settings → General → Logging** or via `magpie-multi-usage config set logLevel info` and inspected with `magpie-multi-usage logs`. `logs --follow` reads incrementally without replaying older history, and Settings keeps the dialog open with a reason when log retention is deferred. See the **[Headless CLI Reference](docs/cli.md)** for full commands, flags, exit codes, and `--json` contracts.
 
-```bash
-git clone https://github.com/haoyuqi/magpie-multi-usage.git
-magpie plugin add /path/to/magpie-multi-usage
-```
+Each `config set` command saves only the setting you specify. Other settings can still inherit their values from Magpie plugin options.
 
-Open **Multi-Device Usage** (**多端用量**) in the Magpie sidebar — local usage loads automatically with zero setup.
+## Privacy & Data Model
 
-Bundled agent, model, and provider logos load in the Agents, Models, and Providers tabs in Magpie Desktop and Magpie Web.
-
-## Multi-device relay setup
-
-To combine usage across multiple machines:
-
-1. Create a dedicated **Private** GitHub repository (empty is fine; do not reuse Magpie's config sync repo or a public repo).
-2. Create a GitHub **Fine-grained PAT** scoped strictly to that repository (`Contents: Read and write` for publishing machines, or `Contents: Read-only` for viewer-only machines).
-3. Enter the repository and PAT in **Multi-Device Usage → Settings → Sync Repository**, click **Test connection**, then **Save and sync** (or configure via `magpie plugin options` + `MAGPIE_MULTI_USAGE_GITHUB_TOKEN` on headless `magpie serve` nodes).
-
-See the full **[Configuration Guide](docs/configuration.md)** for step-by-step GitHub PAT creation instructions, the complete Settings page walkthrough, plugin options and environment variables, headless `magpie serve` setup, and troubleshooting.
-
-## How it works
-
-1. Each device incrementally pulls its own usage from Magpie's loopback API and publishes sanitized monthly snapshots into its own `<prefix>/<device-id>/` folder — one atomic commit per device, no cross-machine conflicts.
-2. Any machine aggregates on read: combined and per-device totals, two-tone token bars (hourly slots for **Today**, consecutive daily slots for **7d/30d**, active days for **All**), clickable device filters, and tabbed **Agents / Models / Providers** breakdowns. Today's local usage is bucketed by civil hour in the reporting timezone; remote devices only publish daily totals, so their contribution appears as a separate daily-only total instead of invented hours. Today keeps all 24 hourly bars while the axis labels every two hours (compact on narrow screens). Hover a bar, or focus the chart and use the arrow keys, for the same per-bucket detail. Offline devices keep their last hash-verified cached snapshot, flagged as cached, and unavailable sources never render as false zeros. Recognized agents, models, and providers also show their real logos in the breakdown lists — bundled with the plugin and served offline, with no external requests — and fall back to a neutral glyph otherwise.
-
-## Relay repository layout
-
-Each device writes exclusively under its own `<prefix>/<device-id>/` folder in a single atomic commit, eliminating cross-machine merge conflicts:
+- **Strict Magpie boundary**: The service and hooks verify that plugin storage stays separate from Magpie’s host and configuration directories. Local credentials live only in `MAGPIE_MULTI_USAGE_GITHUB_TOKEN` or `0600` `<dataDir>/credentials.json`, and the plugin web UI binds strictly to `127.0.0.1`. See the [data directory rules](docs/configuration.md#data-directory-datadir).
+- **Read-only gateway hooks**: Magpie invokes `hooks.mjs` on every gateway reply; the hook ignores the reply content completely and only schedules a debounced background usage sync.
+- **Sanitized relay snapshots**: Only aggregate counters (`calls`, `errors`, `excludedForwarded`, `input`, `output`, `cacheRead`, `cacheWrite`, `cost`) and dimension labels (`model`, `agent`, `provider`) are committed per device — never prompts, responses, headers, keys, or IPs:
 
 ```text
 devices/
 └── <device-id>/
     ├── manifest.json   # device metadata, coverage window, and SHA-256 hash per month
-    ├── 2026-10.json    # sanitized daily & model/agent/provider aggregate counters
-    └── 2026-11.json
+    └── 2026-11.json    # sanitized daily and model/agent/provider aggregate counters
 ```
 
-Only aggregate counters (`calls`, `errors`, `excludedForwarded`, `input`, `output`, `cacheRead`, `cacheWrite`, `cost`) and dimension labels (`model`, `agent`, `provider`) are stored — never prompts, responses, headers, keys, or IPs.
+- **Token accounting**: Total tokens equal `input + output + cacheRead + cacheWrite`, cache hit rate matches Magpie (`cacheRead / (input + cacheRead + cacheWrite)`), and forwarded calls are deduplicated by default. See [Token accounting](docs/configuration.md#token-accounting) for details.
 
-## Token accounting
+## Documentation
 
-- **Total tokens**: `input + output + cacheRead + cacheWrite` (cache tokens are never double-counted inside `input`).
-- **Cache hit rate**: `cacheRead / (input + cacheRead + cacheWrite)`, matching Magpie's `Totals.HitRate()`.
-- **Forwarding deduplication**: Calls with a non-empty `via` field are excluded by default (`filterForwarded: true`) and reported in the `forwarded excluded` counter.
+- [Configuration Guide](docs/configuration.md) — GitHub PAT setup, Settings UI, options, env vars, `<dataDir>` layout, and [Troubleshooting](docs/configuration.md#6-troubleshooting)
+- [Headless CLI Reference](docs/cli.md) — Subcommands, exit codes, headless workflows, and `logs` usage
+- [Code Map](https://github.com/haoyuqi/magpie-multi-usage/blob/main/docs/code-map.md) — Modules, HTTP API routes, and runtime file paths
+- [Code Standards](https://github.com/haoyuqi/magpie-multi-usage/blob/main/docs/code-standards.md) — Architecture, security boundaries, and testing rules
 
-## Privacy and security
-
-- Never reads or asks for Magpie's backup decryption passphrase or any credentials, and never writes to `~/.config/magpie`; plugin data lives in its own directory.
-- The relay repository stores only aggregate counters and dimension labels — never prompts, responses, keys, emails, or IPs.
-- PATs are stored only in an environment variable or a `0600`-mode `credentials.json`; the local page listens only on `127.0.0.1`.
-
-## FAQ
-
-- **`PUBLIC_REPO_REFUSED`**: the configured repository is public; switch to a dedicated private one.
-- **`BRANCH_NOT_FOUND` on Test connection**: the configured custom branch does not exist yet (or the repository is empty and a non-default branch was specified); leave **Branch** blank to use the repository's default branch, or create the custom branch on GitHub first.
-- **Device name shows the hostname**: set a friendly name in **Settings → Device display name**, then save and sync.
-- **Want to reset local plugin state**: remove `<dataDir>` (default `~/.local/share/magpie-multi-usage`); Magpie's own data is untouched and re-ingests cleanly on next open.
-
-See [Configuration Guide · Troubleshooting](docs/configuration.md#6-troubleshooting) for additional setup and token troubleshooting.
-
-## Documentation & development
-
-- Configuration guide & GitHub PAT setup: [docs/configuration.md](docs/configuration.md)
-- Architecture and file index: [docs/code-map.md](docs/code-map.md)
-- Engineering and security standards: [docs/code-standards.md](docs/code-standards.md)
-
-All tests run completely offline against isolated temporary directories and local HTTP fixtures:
+Run the offline test suite in isolated temp directories:
 
 ```bash
 HOME=$(mktemp -d) node --test test/*.test.mjs

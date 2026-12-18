@@ -18,12 +18,13 @@ So a retired key in a routing group or a key pool sticks: magpie surfaces the
 ## What this plugin does
 
 A provider plugin's `loader` returns its own `fetch`, so this plugin sees every
-response before magpie does. It re-emits **only key-level 400s** as `401`:
+response before magpie does. It re-emits **every `400`** as `401`, whatever
+Gemini's 400 says — a dead key's (`API key expired`, `Please pass a valid
+API key`) or a request-shape one:
 
 | Gemini answers | plugin returns | magpie then |
 |---|---|---|
-| `400` key invalid / expired / not found / malformed (`Invalid Auth key.`) | **`401`** | marks that account refused and moves on at once — next key, next group member |
-| `400` anything else (shape, modality, safety) | `400` as-is | unchanged (never asked again, same as before) |
+| any `400` (key invalid / expired / malformed, or a request-shape 400) | **`401`** | marks that account refused and moves on at once — next key, next group member |
 | any other status | as-is | unchanged |
 
 The body is passed through untouched, so the agent still shows Gemini's own
@@ -35,6 +36,32 @@ be marked until it is signed in again:
 ```sh
 magpie plugin options gemini-keyguard '{"status": 429}'
 ```
+
+## Thought tags
+
+magpie strips a Chat reply's leading `<thought>…</thought>` for its built-in
+providers, but deliberately not for a plugin's ("a plugin's Chat text is read
+as OpenCode reads it, as it came" — `decoderOf` builds the plugin's decoder
+with `past: true`). Google's OpenAI-compatible API still sends the tags: asked
+for its thoughts (`thinking_config.include_thoughts`), Gemini wraps them in
+`<thought>…</thought>` in the text, marks the chunks carrying the opening tag
+with `extra_content.google.thought`, and lets the closing tag ride the first
+unmarked text chunk. Left as they come, the tags reach the agent as literal
+text — Codex printed `</thought>` before every answer.
+
+The native Google Gemini provider strips them; this plugin does the same work
+on the wire, so its replies are shaped as the native path's:
+
+- marked thought chunks go out as `reasoning_content`, without the tags;
+- a whole (non-streamed) reply's thought goes to `reasoning_content`, and the
+  text after its close stays `content`;
+- tool calls and their `thought_signature`s, usage, `[DONE]`, error frames —
+  everything else passes as it came;
+- a close tag written inside Markdown code (an example in the answer, not a
+  boundary) is left alone, as the native decoder's own reader is.
+
+Model entries also carry `reasoning: true` now, so magpie lists them with
+`supports_reasoning` and the effort levels the built-in Google Gemini shows.
 
 ## Install
 

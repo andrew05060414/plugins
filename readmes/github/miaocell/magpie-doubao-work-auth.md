@@ -12,7 +12,7 @@
 [![Release](https://img.shields.io/github/v/release/miaocell/magpie-doubao-work-auth?style=flat-square)](https://github.com/miaocell/magpie-doubao-work-auth/releases)
 [![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
 
-[安装](#装) · [登录](#登录) · [模型](#拿到的模型) · [功能](#功能) · [风控](#风控方面的处理) · [致谢](CREDITS.md)
+[安装](#装) · [登录](#登录) · [模型](#拿到的模型) · [功能](#功能) · [风控](#风控方面的处理) · [致谢](CREDITS.md) · [声明](NOTICE.md)
 
 </div>
 
@@ -25,6 +25,48 @@
 - **多账号，自动轮换。** 每次登录一个独立账号，凭据各自加密；一个被限流会自动换下一个。
 - **带真实倍率。** 账号订阅里有什么就出什么，`DeepSeek V4.1 Flash` 和 `豆包 2.1 Lite` 只要 **0.01x**。
 - **不要中间层。** 不需要 Agent2API，不需要浏览器常驻。
+
+## 有预览版在找测试
+
+主线（你想从市场里装的那个）是 **0.5.8**。另外有个预览版 **0.6.0-rc.2** 在做新东西：模型 id 带 `acp-` 前缀的那些，走本机的豆包 CLI，**能读写你项目里的文件**——网页那条路的模型跑在服务端沙箱里，碰不到本地。
+
+预览版不在主线上，要自己指定 tag 装：
+
+```sh
+magpie plugin add github:miaocell/magpie-doubao-work-auth#0.6.0-rc.2
+```
+
+不装它的话，0.5.8 什么都不缺，`acp-` 模型压根不会出现。两者可以来回切，账号和配置都不受影响。
+
+### 装了预览版之后，还要装豆包 CLI
+
+这个是字节官方发布的命令行版（[npm 页面](https://www.npmjs.com/package/@bytedance/doubao-cli)），不是第三方的东西：
+
+```sh
+npm i -g @bytedance/doubao-cli
+doubao login          # 出二维码，用豆包 App 扫一下
+doubao auth status    # 想确认的话，这条能看出登没登上
+```
+
+装完 `doubao --version` 能出版本号就对了。安装包 200MB 出头，要下运行时，慢的时候多等一会儿。
+
+**它跟插件是两套登录，各管各的。** 插件的账号走网页 Cookie，CLI 的账号走它自己的扫码；两边可以不是同一个豆包账号。ACP 那条路消耗的是 **CLI 登录的那个账号**的额度。
+
+装的时候可能撞上这几件事：
+
+- **Windows 报「解压 ZIP 安装包需要 Windows 系统 tar.exe」**：官方安装脚本写死了要用 `C:\Windows\System32\tar.exe`，精简过的系统可能没这个文件（我自己的机器就没有）。这跟插件无关，是安装脚本的问题。两条退路：装一个 tar 进去，或者手动来——先 `npm view @bytedance/doubao-cli version` 拿到版本号，从 `https://lf-flow-web-cdn.doubao.com/obj/flow-doubao/doubao_cli/<版本>/doubao-cli-<版本>-win-x64-signed.zip` 下载，解压后把里面那层目录里的东西放进 `%LOCALAPPDATA%\doubao_cli\app\current\`。
+- **只有 Windows x64、Linux x64、Apple Silicon Mac 有构建包**。Intel Mac 和 Linux arm64 现在装不上。
+- 下载中途失败就重跑一次，它会接着下。
+
+### 装好之后
+
+插件列表里会多出十几个 `acp-` 开头的模型。
+
+这条路我很希望能有人帮忙试，原因是它全靠我自己实测：单轮、多轮、流式、工具调用、跨进程续会话都是我一个人的环境跑出来的，还没遇到第二个人的用法。**你用出问题的概率比我自测发现问题的概率大得多。**
+
+已知的取舍写在 [预览版说明](https://github.com/miaocell/magpie-doubao-work-auth/releases/tag/0.6.0-rc.2) 里，主要两条：不支持 function calling（工具由 CLI 自己决定和执行，外层 agent 插不上手）、不支持图片输入。
+
+用着有问题、或者觉得哪里别扭，[开个 issue](https://github.com/miaocell/magpie-doubao-work-auth/issues) 就行，把报错和场景贴上来。
 
 ## 功能
 
@@ -78,19 +120,21 @@
 | --- | --- | --- | --- |
 | 自动 | 小额免费 | 256K | 免费 |
 | 豆包 2.1 Lite | 限时优惠 0.01x | 256K | 免费 |
-| DeepSeek V4.1 Flash | 限时优惠 0.01x | 300K | 免费 |
-| Kimi K3.1 Pro | 0.95x | 300K | 免费 |
-| Kimi K3.1 Pro 高速 | 1.44x | 300K | 免费 |
-| Kimi K3 | 1.48x | 300K | 免费 |
-| GLM 5.3 | 0.80x | 300K | 免费 |
-| GLM 5.3 Flash | 0.08x | 300K | 免费 |
-| DeepSeek V4 Pro | 0.46x | 300K | 免费 |
+| DeepSeek V4.1 Flash | 限时优惠 0.01x | 1M | 免费 |
+| Kimi K3.1 Pro | 0.95x | 1M | 免费 |
+| Kimi K3.1 Pro 高速 | 1.44x | 1M | 免费 |
+| Kimi K3 | 1.48x | 1M | 免费 |
+| GLM 5.3 | 0.80x | 1M | 免费 |
+| GLM 5.3 Flash | 0.08x | 1M | 免费 |
+| DeepSeek V4 Pro | 0.46x | 1M | 免费 |
 | Qwen 3.8 Flash | 0.05x | 300K | 订阅 |
-| Qwen 4 Max | 新上线 0.47x | 300K | 订阅 |
+| Qwen 4 Max | 新上线 0.47x | 1M | 订阅 |
 | Qwen 3.8 Max | 0.74x | 300K | 订阅 |
 | 豆包 2.1 Pro | 0.65x | 256K | 订阅（`need_upgrade`，当前不暴露） |
 
 前 9 个是内置基线，任何账号都能用。后面 4 个靠服务端下发——菜单按账号给，订阅账号能拿到，免费和飞书账号拿不到，就退回基线那 9 个。
+
+**一批模型已经开放 1M 上下文。** 豆包工作网页版给 `DeepSeek V4.1 Flash` / `V4 Pro`、`GLM 5.3` / `5.3 Flash` / `5.4`、`Kimi K3.1 Pro` / `Pro 高速` / `K3`、`Qwen 4 Max`、`MiMo V2.6 Flash` 的上下文选择器加了 256K / 300K / 1M 三档。切到 1M 时 `model_extra_params` 不变，只在 `model_config` 里多带一个 `memory_profile_key: "1m"`。插件照同样的形状发，同时把它们对 magpie 声明的 `limit.context` 扩到 1000000——不扩的话 agent 不会把超过 300K 的会话发进来。如果在线菜单下发了 `context_length_config.option_list` 且带 `1m`，以它为准（服务端收回档位就不会误发）；拿不到这份列表时才用内置的已知模型表兜底。
 
 **倍率越低越省额度。** `DeepSeek V4.1 Flash` 和 `豆包 2.1 Lite` 是 0.01x，跑同样的量只扣百分之一的额度，日常优先用这两个；`Kimi K3` 是 1.48x，一倍半的价。
 
@@ -198,7 +242,9 @@ POST /alice/ug/campaign/landing/checkin  {"scene":"pc_incentive_task_mvp_v3"}
 
 **风控时不挡换账号。** magpie 的 `retryable()` 对 401/402/403/404/408/429 和 5xx 一律判成可重试。但这里**不带** `X-Magpie-Refused`：带了之后 magpie 会放弃整次请求，连带不再尝试同一供应商的其他账号。正确做法是让被限的账号由插件按账号记冷却挡在本地，magpie 收到 403 继续换下一个。
 
-**验证窗口默认不自动弹。** 插件不会在后台自己开浏览器——那样 agent 跑着跑着你屏幕上会突然冒出一个豆包官网。想让它自动开，设环境变量 `DOUBAO_VERIFY_WINDOW=auto`。用户手动关掉的窗口，这一轮冷却里也不会再重开。
+**风控时自动过验证。** 一旦收到人工验证要求，插件会拿这个账号的 Cookie 开一个临时浏览器窗口停在聊天页，自动发一句话去过验证（就是豆包要的「在网页上发一句话」），然后在背后每 30 秒探测一次，服务端放行就立刻恢复——不用等满 5 分钟冷却，也不用自己去翻网址、找账号。要关掉自动开窗设 `DOUBAO_VERIFY_WINDOW=off`。同一个账号 60 秒内只开一次，用户手动关掉的窗口这一轮冷却里不会再重开。
+
+**如果中途弹了验证码，帮我个忙。** 插件会检测页面上有没有验证码（iframe / 元素），有的话把那一屏整屏截图存到数据目录的 `verify\` 下（文件名 `captcha-<时间戳>.png`），日志里也会有一行 `验证窗口里出现验证码`。**这一步自动不了**——我还没见过弹出来的验证码长什么样，写不出准的自动解。要是你遇到了，把 `verify\` 里那张截图发到 [issues](https://github.com/miaocell/magpie-doubao-work-auth/issues)（或者本仓库任何能贴图的地方），再顺手说一句当时是什么账号 / 什么操作触发的，我照着它的结构把自动解加上。没有截图的话这一步只能手动点一下。
 
 **遇到风控怎么办。** 这是豆包侧按账号投的限制，插件绕不过去，正确做法是：打开 https://www.doubao.com/chat/ 手动发一句话，完成出现的验证；如果网页端也一直提示，说明限制还没解除，等一段时间再试。不建议换着法子重试或换 IP 硬闯，那只会让限制更久。
 
@@ -230,9 +276,11 @@ POST /alice/ug/campaign/landing/checkin  {"scene":"pc_incentive_task_mvp_v3"}
 
 上游不提供缓存命中数据（`usage` 里没有 `cached_tokens`）。插件按「这一轮没重发的部分」估算一个值填给客户端，但豆包实际计费不看这个——它的额度是按次扣的。
 
-模型上下文里报的 `limit.context` 是账号实际窗口（DeepSeek 系 300K，豆包系 256K）。
+模型上下文里报的 `limit.context` 是账号实际窗口（2026-12 起 DeepSeek V4.1 Flash / V4 Pro、GLM 5.3 / 5.3 Flash / 5.4、Kimi K3 系、Qwen 4 Max、MiMo V2.6 Flash 已开放 1M，其余 256K/300K）。1M 档通过 `model_config.memory_profile_key: "1m"` 切换，和网页版选择器的请求形状一致；在线菜单的 `context_length_config` 优先，离线基线才用已知模型表判断。
 
 Linux 支持只在「粘贴 Cookie」这条路上验过。
+
+走网页接口的模型跑在豆包的云端沙箱里：服务端会告诉模型它在 `/home/user/Doubao/chats/<id>`（工作区 `/home/user/.super_doubao/super-doubao-runtime/workspace`），请求体里没有能覆盖这个路径的字段。模型可能因此声称读不到本地文件，甚至编造 `ls` 的结果——要碰本机文件就用 `acp-` 开头的模型（见上面预览版的说明）。
 
 ## 路径
 
@@ -290,4 +338,7 @@ node --test "test/*.test.mjs"
 
 ## 许可
 
-MIT。
+代码 MIT，见 [LICENSE](LICENSE)。
+
+图标、插件显示名和简介不在此列——它们是使用者认出这个插件的标志，基于本项目开发
+时请换成你自己的。细节和原因见 [NOTICE.md](NOTICE.md)。

@@ -21,16 +21,21 @@ Magpie / OpenCode 供应商插件 —— 把 **DSH Providers Hub 里的渠道**�
 **不依赖 DSH**，不依赖 DSH 桌面版是否运行：登录、续期（渠道支持时）、模型目录、请求转发
 全部在插件内完成。
 
-## 形态：一个插件，十五条随包供应商（+ 本机按需渠道）
+## 形态：一个插件，十六条随包供应商（+ 本机按需渠道）
 
-**装一次，Magpie 里出现十五条供应商**，一个渠道一条：
+**装一次，Magpie 里出现十六条供应商**，一个渠道一条：
 
 ```
 hub-astudio   hub-accio   hub-lobsterai   hub-magicrew   hub-magicrew-intl
 hub-autoclaw   hub-autoclaw-cn   hub-loomy   hub-monkeycode
 hub-monkeycode-intl   hub-qiniu   hub-marvis   hub-today   hub-today-intl
-hub-qwenwork-intl
+hub-qwenwork-intl   coze
 ```
+
+扣子是**唯一不戴 `hub-` 前缀的供应商**（id 裸写 `coze`，理由见「coze（扣子 Coze）」一节）：
+`hub-` 是本仓为了不与社区独立包抢 provider id 而自定的约定，magpie 核心只要求 id 是
+小写字母/数字/连字符。裸 `coze` 的账号槽由 `src/shared.mjs` 的 `OWN_BARE_PROVIDER_IDS`
+**精确匹配**，不会读到第三方包 `magpie-coze-home` 的 `coze-home` 槽。
 
 千问办公（国际版）自本条起**接回 5 处注册点并随包发售**：`hub-qwenwork-intl` 会出现在
 `PROVIDER_IDS` 里，`files` 同时带上主模块与其 COSY 签名模块 `src/qwenwork-intl-cosy.mjs`。
@@ -87,7 +92,7 @@ PR #502 的一轮审核（magpie-community/plugins）指出两件事，都成立
 
 ## 当前渠道
 
-**随包 15 条**（下表前 15 行）+ 1 条本机按需（`baizhi`，末行，不随包）。
+**随包 16 条**（下表前 16 行）+ 1 条本机按需（`baizhi`，末行，不随包）。
 
 | 渠道 id | 供应商 id | 归属 | 登录方式 | 模型 | 续期 |
 |---|---|---|---|---|---|
@@ -106,6 +111,7 @@ PR #502 的一轮审核（magpie-community/plugins）指出两件事，都成立
 | `today` | `hub-today` | Today 国内站（todayai.cn） | 粘贴会话 Cookie | `/v1/pricing/status`（+ `PUT /v1/pricing/model-option`） | ❌ 无 refresh 端点（Cookie 换短命 JWT，到期重贴） |
 | `today-intl` | `hub-today-intl` | Today 国际站（today.ai） | 同上（账号与 Cookie 完全独立） | 同上 | ❌ 同左 |
 | `qwenwork-intl` | `hub-qwenwork-intl` | 千问办公（国际版，qwenwork.ai） | 包装器设备流（浏览器内完成登录，插件轮询取票；**对话已真机跑通，整条登录/续期尚未真机验证**） | `/algo/api/v2/model/list`（COSY 签名） | ✅ `deviceToken/refresh`（包装器 client，轮换落槽；⚠️ 续期仅过 mock） |
+| `coze` | `coze`（裸 id） | 扣子 Coze（coze.cn） | 官方 Coze CLI 的 OAuth 客户端 + 设备码（浏览器确认后插件轮询取票；**设备码授权页需人工确认；目录/对话/额度已真机验证**） | 远端目录（失败退 14 条兜底表） | ✅ `/api/permission/oauth2/token`（refresh_token 轮换，落槽） |
 | `baizhi` | `hub-baizhi` | 百智云（BaiZhiCloud，本机按需） | 粘贴 API Key（sk-…）| `/api/anthropic/v1/models`（Anthropic 协议） | ❌ 静态 Key 无续期（长期有效） |
 
 ### baizhi（百智云，**本机按需、不随包**）
@@ -117,6 +123,51 @@ PR #502 的一轮审核（magpie-community/plugins）指出两件事，都成立
 读积分与领每日临时积分（Cap PoW 本地求解，`claimed:false` 靠钱包复核定语义）。
 粘贴格式 `sk-…`，高级用法 `sk-…|cookie串` 直通积分面板。已知 15 个模型
 （deepseek-v4 系全 1M 窗口；未知模型不编能力），服务级上下文硬上限 1,048,576。
+
+### coze（扣子 Coze）
+
+**唯一不带 `hub-` 前缀的供应商**：渠道 id `coze`、provider id 裸写 `coze`、显示名「扣子 Coze」。
+
+- **为什么裸写**：`hub-` 是本仓自定约定（`src/aggregate.mjs` 的 `HUB_PREFIX`），目的是
+  不与社区独立包抢 provider id。magpie 核心只硬校验 `id == Slug(id)`（小写字母/数字/连字符），
+  裸 `coze` 合法。npm 上的第三方包 `magpie-coze-home` 占用的是 `coze-home`，不冲突。
+- **账号槽隔离**：`src/shared.mjs` 的 `OWN_BARE_PROVIDER_IDS = ['coze']` 是**精确匹配**
+  （`coze` 或 `coze#…`），绝不 `startsWith('coze')` —— 否则会把 `coze-home` 的槽读进来，
+  那是别人的凭据（PR #502 审核第 3 条）。因此**第三方包的登录态不会继承**，需要在
+  `coze` 下重新登一次，属预期。
+- **登录**：扣子只给官方 CLI 发了 OAuth 授权（自造 client_id 一律 `invalid_client`），
+  所以这里调用官方 `@coze/cli` 拿客户端标识（`coze config get clientId`，必须以
+  `.app.coze` 结尾），再走 `https://api.coze.cn/api/permission/oauth2` 的设备码：
+  插件给出确认链接 → 用户在浏览器确认 → 插件轮询 token。
+- **续期**：`oauth2/token` 的 `refresh_token` grant；refresh_token 会轮换，换完立刻落槽。
+- **两条通道**：`integration`（`https://integration.coze.cn`，原生工具调用）与 `project`
+  （`code.coze.cn` 云端桥接），按模型目录登记的通道分流。
+  - `project` 通道会把整段对话发到**用户自己的扣子编程项目**里（尽力事后删除）；
+  - `integration` 通道以 `X-Coze-Runtime-Platform: local` / `X-Coze-Project-Env: DEV`
+    自称本地 DEV 运行时 —— 扣子这块 web 内部接口没有公开端点，只能这样走。
+- **模型**：远端目录（`code.coze.cn` 的 model_list）拉不到时退 14 条兜底表
+  （GLM / Kimi / DeepSeek / Doubao / Qwen / MiniMax），**绝不返回空目录**。
+- **额度**：`www.coze.cn/api/marketplace/trade/credit/*` 读积分余额与批次，批次按过期
+  时间作废（窗口用 `runsOutAt`，不是 `resetsAt`）；无签到端点，`checkin()` 恒 `inactive`。
+- **项目与设置**：project id / 自动建项目 / 对话模式在插件配置页的「扣子 Coze」一栏填，
+  存在 `plugins.json` 的 options（`cozeProjectId` / `cozeAutoCreateProject` / `cozeChatMode`），
+  不写快照、不进页面快照文件；环境变量 `COZE_PROJECT_ID` / `COZE_AUTO_CREATE_PROJECT`
+  仍作兜底。没有项目 ID 时默认只报 409、不自动建（建项目会消耗账号资源）。
+  **project 通道会在你的扣子编程项目里建一个对话（标题「Magpie 临时推理」），尽力事后删除。**
+- **缓存文件**：`~/.magpie-coze-hub/models.json`（目录 `0700`，按账号分桶）。插件卸载时不会
+  自动删除，确认不需要可直接删，下次运行自动重建。
+- **运行时依赖**：官方 Coze CLI 以 **vendor** 方式随包（`vendor/coze-cli/`，MIT，ByteDance），
+  既用于登录取 clientId，也用于列 project（云端桥接通道要 project_id）。它只 require
+  `chalk` / `commander` / `form-data` / `lodash` / `mitt` / `omelette` / `proxy-agent` / `undici` / `ws` 这几个
+  runtime 依赖；**不再依赖 npm 上的 `@coze/cli`**（那会带未锁版本的 `skills@latest`），也没有 postinstall。
+  `proxy-agent` 钉在 `8.0.3`：设了 `HTTP(S)_PROXY` / `ALL_PROXY` 时，CLI 会在**加载时** `import("proxy-agent")`，
+  缺了它每条命令（含登录 `config get clientId`）都会直接失败。
+- **来源与许可**：移植自 npm 包 `magpie-coze-home@0.9.2`（作者 jinghong993，MIT），
+  原包 LICENSE 全文随包（`LICENSES/magpie-coze-home-MIT.txt`），署名见 NOTICE.md。
+- **真机验证（2026-12-12，本机已有扣子账号）**：目录拉到 14 条（project 10 / integration 4）、
+  额度读到「扣子积分 剩余 180」、integration 与 project 两条路由各发一条消息均 200（回「在的」）、
+  登录取 clientId（`config get clientId` → `….app.coze`）跑通。**唯一没走的是设备码授权页的人工
+  确认**（需要人在浏览器点「允许」，脚本无法代点）；`@coze/cli` 缺失时登录会直接报错而不是静默失败。
 
 ### autoclaw / autoclaw-cn（AutoClaw 国际版 / 国内版）
 
@@ -134,13 +185,22 @@ PR #502 的一轮审核（magpie-community/plugins）指出两件事，都成立
 - 网页 OAuth / 手机验证码：绿标包也有，本插件**没有**（国际 OAuth 上游至今未打通，
   有需要请用绿标包）。
 
-两个必须知道的细节：
+三个必须知道的细节：
 
 - **导入会轮换登录态**。refresh_token 一次性，导入时立即换发新 pair 落槽——
   这保证槽里的凭据始终新鲜（magpie 到期前还会自动轮换一次），代价是**桌面客户端
   自己的会话被作废**，客户端之后会要求重新登录（重新登录后两边各自独立可用）；
 - **桌面端导入的旧 token 查不了余额**（资产服务返回 410000），插件会自动用
-  refresh_token 换发新 token 再查——这一步对用户透明，但首次查询会慢约一秒。
+  refresh_token 换发新 token 再查——这一步对用户透明，但首次查询会慢约一秒；
+- **对话/目录请求必须带客户端 UA**（0.13.16 起，修 #29）：国际站 WAF 按 `User-Agent` 放行，
+  缺它时 bun 宿主默认 UA（`Bun/x.y.z`）会被挡成 **405**，对话与模型目录全废。现在
+  `headersFor()` 统一带 `AutoClaw/<版本> (Windows-x64)`（与钱包请求同源），两站一致、国内无副作用；
+- **首条 system 里的竞品 agent 人设句会被中性化**（修 #30）：上游对「You are Claude Code.」
+  「You are Codex.」「You are an AI agent powered by DeepSeek Harness.」这类**人设整句**
+  做精确指纹拦截（加个冠词/换词即放行 ⇒ 是整句匹配，不是品牌词匹配），命中就回
+  **406 空响应体**——DSH / Claude Code 的默认人设首句正好命中，等于整条渠道不可用。
+  现在只对**这 6 条已知整句**做**语义不变的最小改写**（补冠词 / 换同义词），
+  首条 system 的其余内容与非首条消息一字不动；不插零宽空格。
 
 协议参考：对话/续期/模型配置端点来自 [iJetLi/dsh-providers-hub](https://github.com/iJetLi/dsh-providers-hub)
 的实测实现；钱包与批次分档端点/头组合来自社区 `opencode-autoclaw-auth` 的公开实现。
@@ -157,6 +217,12 @@ PR #502 的一轮审核（magpie-community/plugins）指出两件事，都成立
 - **多账号目录取并集**（0.13.14 起）：原来只拉第一个账号的目录，第二个账号独有的模型
   在模型选择器里永远选不到；现在逐账号拉取后按 id 合并（单账号失败不拖垮整体）。
   目录 ≠ 可用性——实测两个账号互调对方独有的模型都是 200，所以并集就够，不做选号过滤；
+- **视频/图片生成走同一个加载器**（0.13.20 起）：`POST /videos`、
+  `GET /videos/{id}`、`GET /videos/{id}/content`、`POST /images/generations`
+  不再被当成 chat 请求吞掉，按 Loomy 桌面端形状转发（单张首帧图、720p/1080p、
+  4–15 秒或 -1 由模型定、请求体 3 MiB 上限；取视频文件的跳转只跟随公网 https
+  或同源地址，且**不回传会话 token**）。真机只验到「任务查询通路上游返回
+  404 not_found」这一步——本机账号目录当前只有两个 chat 模型，**生成本身未真机跑通**；
 - 会话 14 天、无 refresh 端点（诚实标记，过期重新登录）；双积分钱包
   （永久 + 每日 5000）分开计算，每日池带北京午夜重置点；签到
   alreadyProcessed 如实报 claimed（不是 done）。
@@ -301,22 +367,42 @@ Google 对这个自动化标记直接拒掉（`--disable-blink-features=Automati
 - **用量端点已换代**：`api.qiniu.com/ai/inapi/v3/stat/new` 已下线（HTTP 404），现役是
   `api.qnaigc.com/v3/stat/usage?granularity=day&start=…&end=…`（RFC3339，AK/SK 签名，响应把模型
   包在 `data[].models[]`、单位 `unit:"kToken"`）。
-- **卡片按积分显示**（企业订阅：积分 = 实际用量 × 价格系数，系数 = 刊例价 / ¥0.004 每千 token
-  ⇒ `积分 = tokens × 单价(¥/token) / ¥0.000004`）。填了 AK/SK 就直接出
-  「今日 N 积分（M token）」+「本月 N 积分（M token）」。
-- **要出百分比必须自己声明月度总额**（七牛**没有**订阅余额接口，总额只能手填）：
+- **额度三级优先**（填了 AK/SK 才有；每级都走同一把 AK/SK 签名）：
+  1. **企业订阅** —— `GET /v1/subscription/usage`（`api.qnaigc.com`）。`usage_week` /
+     `usage_month` 的 `consumed_credits` / `limit_credits` / `remaining_credits` 与控制台
+     同源，**原样透出、零折算**，`window_end` 直接当重置点。出「周度积分」「月度积分」两条带百分比的窗口。
+  2. **资源包** —— `GET /billing-api/v1/respack/month-overview`（`api.qiniu.com`，财务对外 API）。
+     `item_name` 命中「AI / 大模型 / 推理 / token」的计费项**每条一个窗口**（issue #35：真机见过
+     两张 —— 通用 + 全模态，覆盖的模型不同，只列第一张等于谎报另一类没额度），各出
+     「本月剩余 X / 共 Y token（已用 Z）」；多张时窗口名带序号（`资源包额度 1/2`）。
+     ⚠️ 同账号还有 CDN / 存储资源包，混进来会把 GB 当 token，所以按计费项名过滤；
+     资源包**没有作废时间**，窗口只挂「下月 1 号」的重置点。
+  3. **按量折算** —— `/v3/stat/usage/apikey/cost?type=day|month` + `/v1/market/models` 价目表，
+     `积分 = tokens × 单价(¥/token) / ¥0.000004`。官方扣分含闲时倍率与额外系数，折算对不平，
+     所以只作兜底（`qiniuPlanPoints` 手填总额才出百分比）。
+  三级都拿不到数字 → 退回 token 档位口径（`今日已用 N token`）。
+  **声明了每日额度**（`qiniuDailyQuota` / `qiniuActivityTier`）时，每日窗口与三级给出的窗口**并列**
+  显示（issue #35：每日免费额度与订阅 / 自购资源包是两笔额度，谁也不该顶掉谁）；没声明则维持原样，
+  三级有数就只出三级的窗口。
+- **订阅端点不折算**：早期实现用 cost 的 fee × 250000 反推积分，真机对账是 1815 万 vs 控制台
+  1133 万（闲时倍率在服务端算），已废弃。订阅端点有数据时**不再请求** cost 与资源包。
+- **配置页可直接填**（issue #31）：侧栏页「七牛云额度」一节有 AccessKey / SecretKey（密码框）/
+  月度积分总额三个输入，走 `magpie.options.set`。SecretKey **不回显**（页面与快照都不含凭据），
+  留空保存 = 保留原值；清空 AccessKey 才会把 AK/SK 一起删掉（= 关闭额度显示）。
+- **要出百分比也可以自己声明月度总额**（订阅端点不可用时的手填兜底）：
   ```bash
   magpie plugin options magpie-providers-hub '{"qiniuAccessKey":"…","qiniuSecretKey":"…","qiniuPlanPoints":20000000,"qiniuPlanKey":"default-plan"}'
   ```
   两个都填了才认「订阅 key」，卡片出「本月已用 X / 共 2000 万 积分（p%），剩余 Y」。
-  - `qiniuPlanPoints` = 月度总额，**默认 0 = 不声明**。不填就只报已用，不编分母、不画百分比
-    —— 按别人的套餐编一个总额，百分比和「剩余」会全是错的。
+   - `qiniuPlanPoints` = 月度总额。**不填** = 不声明总额，只报已用，不编分母、不画百分比
+     —— 按别人的套餐编一个总额，百分比和「剩余」会全是错的。**显式填 0** = 连订阅/资源包/
+     cost 三级都不查，直接走 token 档位口径（想自己按 token 管额度时用）。
   - `qiniuPlanKey` = 订阅专用 key 的名字（cost 接口按 `data[].api_keys[].name` 给），
     对不上的 key 只报「本月已用」，不套额度。
-  积分数据来自 `/v3/stat/usage/apikey/cost?type=day|month` 与 `/v1/market/models` 的
-  `pricing_rules_v2`（价目表缓存 6 小时）。cost 接口失败、key 没对上、或价目表查不到计费项时，
-  卡片退回 token 口径（`今日已用 N token`），并可按 `qiniuDailyQuota` / `qiniuActivityTier` 算剩余；
-  `qiniuPlanPoints: 0` 时也是这条口径。
+  第三级积分数据来自 `/v3/stat/usage/apikey/cost?type=day|month` 与 `/v1/market/models` 的
+  `pricing_rules_v2`（价目表缓存 6 小时）。三级都失败、key 没对上、或价目表查不到计费项时，
+  卡片退回 token 口径（`今日已用 N token`），并可按 `qiniuDailyQuota` / `qiniuActivityTier` 算剩余
+   （声明了每日额度后，即使三级里有数，每日窗口也会一并显示）。
 - **带工具的请求不再恒 400**（0.13.14 起）：`tools[].function.parameters` 发出去之前做
   schema 规范化（剥根级 `$schema`/`$id`、裸 schema 补 `type:'object'`、`object` 缺
   `properties` 补 `{}`、`array` 缺 `items`、`pattern` 里 `\0`→`\x00`，递归子 schema）；
@@ -461,8 +547,11 @@ provider id**，两条路线可以同时装、同时用。
 3. 在 `index.mjs` 加一个 `export const Hub<名字>Plugin = makeHubPlugin(channel)` + 塞进 `HUB_PLUGINS`
 
 ⚠️ 入口模块里**每个函数导出都是一个供应商**：工厂/工具函数不能从 `index.mjs` 导出。
-供应商 id 自动是 `hub-<渠道 id>`，显示名默认取渠道的 `displayName`（可在
-`PROVIDER_NAME_OVERRIDES` 覆盖）。
+供应商 id 默认是 `hub-<渠道 id>`，显示名默认取渠道的 `displayName`（可在
+`PROVIDER_NAME_OVERRIDES` 覆盖）。要裸 id 就在渠道对象上写 `providerId`（如扣子的
+`providerId: 'coze'`），并把它登记进 `src/shared.mjs` 的 `OWN_BARE_PROVIDER_IDS`，
+否则它的账号槽读不到、`tests/aggregate.test.mjs` 也会红。
+如果渠道需要额外的运行时依赖，记得同时改 `package.json` 的 `dependencies` 与 `files`。
 
 ## 测试
 
@@ -489,7 +578,7 @@ src/aggregate.mjs          供应商工厂：makeHubPlugin(channel)、模块级�
 src/shared.mjs             凭据存取、信封解析、到期分档
 src/login-security.mjs     loopback 登录页的同源校验（token + Origin 双判据）
 
-# 渠道（随包 15 条）
+# 渠道（随包 16 条）
 src/astudio.mjs            讯飞 AStudio（极验 + 短信 / 密码 / 微信，本地载体页）
 src/accio.mjs              Accio Work（阿里，OAuth PKCE + 工具分片合并）
 src/lobsterai.mjs          LobsterAI（有道，信封 + 裸 SSE 对话）
@@ -507,7 +596,12 @@ src/today.mjs              Today 国内版（todayai.cn，粘贴 Cookie）
 src/today-intl.mjs         Today 国际版（today.ai，粘贴 Cookie）
 src/qwenwork-intl.mjs      千问办公（国际版，设备流登录 / COSY 信封解包）
 src/qwenwork-intl-cosy.mjs 千问办公国际站的 COSY 签名（chat/catalog）
-
+src/coze.mjs               扣子 Coze 适配层（渠道契约：login / catalog / chat / usage）
+src/coze/*.mjs             扣子上游实现（auth / cli / home / inference / models /
+                           project-chat / tool-protocol / usage，共 8 个文件，移植自
+                           magpie-coze-home@0.9.2，MIT；上游的 provider.mjs 是它自己的
+                           magpie 插件形态，未 vendor）
+LICENSES/magpie-coze-home-MIT.txt  扣子上游的 LICENSE 全文
 # 本机按需（不在 package.json 的 files 里，装了包也没有）
 src/baizhi.mjs             百智云（Anthropic 协议，粘贴 sk-）
 src/anthropic-bridge.mjs   Anthropic 协议适配（baizhi 用）

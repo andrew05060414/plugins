@@ -36,14 +36,16 @@
 
 ## 兼容性与双通道验证
 
-Trae CN 的原生凭据编码依赖客户端内置的两个原生库（Windows 的 `harness.dll`、`ai_agent.dll`，macOS 的 `libharness.dylib`、`libai_agent.dylib`）。插件以只读方式扫描这两个库，取得编码参数，再用 AES-256-GCM 编码本地桥接令牌和空 SK。安装包不包含这些库，也不包含任何密钥。
+插件以只读方式扫描 Trae CN 的原生库，再用 AES-256-GCM 编码本地桥接令牌和空 SK。Windows 3.4.33、3.4.37 和 3.4.38 从 `harness.dll` 读取全部参数。旧版 Windows 还使用 `ai_agent.dll`。编码参数仅在运行时读取。
+
+macOS 版 Trae CN 3.4.32 和 3.4.38 只需 `libharness.dylib`。插件按已安装的 Trae 库识别架构。旧版随附 `libai_agent.dylib` 时，插件会同时检查两个库。
 
 凭据验证分两条通道，二者都会在写入云端之前完成。
 
 | 通道 | 适用构建 | 判定依据 | `trust` 取值 |
 | --- | --- | --- | --- |
-| 通道 1：已核验白名单 | 下表列出的固定构建 | 两个原生库的 SHA-256 与发布时记录的哈希逐一匹配 | `verified` |
-| 通道 2：`3.4.x` 通用通道 | 其他 `3.4.x` 构建 | 两个库的结构标记与交叉校验通过，再用账户里已有的 `ak` 解密验证 | `evergreen` → `cryptographically_verified` / `cached` |
+| 通道 1：已核验白名单 | 下表列出的固定构建 | 库布局及对应的 SHA-256 与记录一致 | `verified` |
+| 通道 2：`3.4.x` 通用通道 | 其他 `3.4.x` 构建 | 检查库中的结构，再用账户里已有的 `ak` 验证 | `evergreen` → `cryptographically_verified` / `cached` |
 
 ### 已核验构建
 
@@ -54,26 +56,32 @@ Trae CN 的原生凭据编码依赖客户端内置的两个原生库（Windows �
 | Windows 3.4.24 | — | 0.4.0 已验证凭据和登录会话。验证时用真实账户新增、查询并删除临时模型，测试条目已清理 |
 | Windows 3.4.25 | 2.3.108162 | 已验证 4 个现有模型的后台同步和 Trae 账户目录回读 |
 | Windows 3.4.28 | 2.3.110868 | 已核验双 DLL SHA-256、本地登录会话读取、4 个现有模型目录回读及 `ak` 密文解密 |
+| Windows 3.4.33 | 2.3.116726 | 已核验单 DLL SHA-256、原生编码结果、本地凭据解密及账户目录只读查询 |
+| Windows 3.4.37 | 2.3.118797 | 已核验单 DLL SHA-256、空目录验证、模型菜单和断线后重试 DeepSeek 对话 |
+| Windows 3.4.38 | 2.3.119685 | 已核验单 DLL SHA-256、账户目录和 DeepSeek 流式对话 |
 | macOS 3.4.20 | — | 审阅者验证模型新增和移除，确认客户端文件未改动，应用代码签名仍有效 |
+| macOS 3.4.28 | — | 已核验双 dylib SHA-256、凭据派生、4 个现有模型目录回读及一次对话请求 |
+| macOS 3.4.32 | — | 按 `libharness.dylib` 的 SHA-256 核验构建。自动化测试覆盖单库解析和严格模式下的安装识别 |
+| macOS 3.4.38 | 2.3.119685 | 已核验 Apple Silicon 和 Intel 官方包的库指纹，并与同版 Windows 双向验证桥接标记和空 SK。未在 Mac 上实测登录后的模型菜单和对话 |
 
 macOS 只对标准安装启用原生同步，即 `/Applications/Trae CN.app` 或 `~/Applications/Trae CN.app`。其他位置的 macOS 安装走手动接入。
 
 ### 通道 2 的三步确认
 
-1. **结构与交叉校验**：两个原生库的定位标记必须各命中一次，Windows 的 84 字符与 94 字符十六进制串必须互相印证，macOS 两个动态库中的 94 字符串必须完全一致。
-2. **账户 `ak` 解密验证**：用推导出的密钥尝试解密账户目录里已有的 `ak` 密文（AES-256-GCM 带认证标签，明文可以是用户自己的上游密钥或本地令牌）。只要有一条解密通过，就说明当前加密方案未变。
-3. **写入后回读**：新增模型后读回目录，确认 `ak` 能用同一套密钥解出本地令牌。
+1. 检查库中的结构。双库布局要求两个库的参数互相印证。Windows 单库布局要求 `harness.dll` 同时包含密钥材料和唯一可识别的 AAD 指令序列。macOS 单库布局要求 `libharness.dylib` 中的两个标记之间只有一组符合格式的参数。
+2. 对账户目录已有的 `ak` 做认证解密。一条通过即可验证当前构建的参数。
+3. 新增模型后读回目录，确认保存的 `ak` 可解为本地桥接令牌。
 
 ### 冷启动与断路器
 
 | 场景 | 行为 |
 | --- | --- |
-| 账户里已有 `ak`，但都无法解密 | 抛出 `trae_credential_key_unverified`，不写入任何模型 |
-| 账户目录为空，且允许空目录 | 以 `empty_catalog_provisional` 模式写入。首个模型回读成功后，把该构建记为已核验并写入缓存 |
-| 账户目录为空，但禁止空目录 | 抛出 `trae_credential_empty_catalog_unverified`，不写入任何模型 |
-| 通过验证的构建 | 缓存到 `~/.config/magpie-trae/verified-builds.json`，只保存两个库的 SHA-256，不保存密钥、盐或 AAD |
+| 通用通道需要用已有 `ak` 验证，但都无法解密 | 抛出 `trae_credential_key_unverified`，不写入任何模型 |
+| 双库构建的账户目录为空，且允许临时写入 | 以 `empty_catalog_provisional` 模式写入。首个模型回读成功后记录构建 |
+| 未核验的单库构建缺少已有 `ak`，或双库构建禁止临时写入 | 抛出 `trae_credential_empty_catalog_unverified`，不写入模型 |
+| 通用通道核验通过 | 将构建指纹写入 `~/.config/magpie-trae/verified-builds.json` |
 
-缓存文件的结构为 `{ "version": 1, "builds": { "win32:3.4.26": { "version", "platform", "harness", "legacy", "verifiedAt" } } }`。下一次启动时，只有哈希完全一致才会命中缓存；Trae 升级或库被改动后，缓存自动失效。
+缓存条目包含 `version`、`platform`、`harness`、`legacy` 和 `verifiedAt`。`harness` 和 `legacy` 记录对应库的 SHA-256，单库布局的 `legacy` 为 `null`。启动时，版本、平台和库指纹必须完全一致。
 
 ### 严格模式
 
@@ -86,7 +94,7 @@ macOS 只对标准安装启用原生同步，即 `/Applications/Trae CN.app` 或
 先安装并登录 Trae CN，在 Magpie 中配置可用模型，然后从 GitHub Release 安装插件：
 
 ```sh
-magpie plugin add "github:lmy414/magpie-agent-trae#v0.4.2"
+magpie plugin add "github:lmy414/magpie-agent-trae#v0.4.7"
 ```
 
 ### 版本检查与手动升级
@@ -104,9 +112,9 @@ magpie-trae update           # 检查并交给 Magpie 安装最新 Release 标�
 
 | 方式 | 命令 | 用途 |
 | --- | --- | --- |
-| GitHub Release | `magpie plugin add "github:lmy414/magpie-agent-trae#v0.4.2"` | 默认方式，安装正式发布版本 |
+| GitHub Release | `magpie plugin add "github:lmy414/magpie-agent-trae#v0.4.7"` | 默认方式，安装正式发布版本 |
 | 跟踪主分支 | `magpie plugin add "github:lmy414/magpie-agent-trae"` | 跟随 `main` 分支，可配合 `magpie plugin update` 拉取最新提交 |
-| 离线包 | 下载 `magpie-agent-trae-0.4.2.tgz`，校验 SHA-256 后解压，在 `package` 目录运行 `magpie plugin add .` | 无网络环境 |
+| 离线包 | 下载 `magpie-agent-trae-0.4.7.tgz`，校验 SHA-256 后解压，在 `package` 目录运行 `magpie plugin add .` | 无网络环境 |
 
 发布页提供 `.tgz` 和 `SHA256SUMS.txt`：[Releases](https://github.com/lmy414/magpie-agent-trae/releases)
 
@@ -160,7 +168,7 @@ TraeWork 仍由 Trae 云端编排会话。模型请求通过 Trae 原生反向�
 | --- | --- | --- | --- |
 | `port` | 选项 | `3498` | 本地桥接端口，只监听 `127.0.0.1` |
 | `strictBuildGuard` | 选项 | `false` | 只接受已核验白名单构建，关闭 `3.4.x` 通用通道 |
-| `allowUnverifiedEmptyCatalog` | 选项 | `true` | 账户目录为空时允许临时写入，并用回读结果完成验证 |
+| `allowUnverifiedEmptyCatalog` | 选项 | `true` | 允许通用通道的双库构建在空目录中临时写入 |
 | `updateCheck` | 选项 | `true` | 启用只提示的版本检查 |
 | `TRAE_APP` | 环境变量 | — | 指向包含 `product.json` 的应用资源目录，用于非标准安装 |
 | `MAGPIE_TRAE_PORT` | 环境变量 | `3498` | `magpie-trae` CLI 查询 `/health` 时使用的端口 |
@@ -203,13 +211,19 @@ macOS 上还可以用 `TRAE_CN_APP_ROOT` 指向应用资源目录。
 
 运行 `magpie-trae status` 查看桥接与同步状态，运行 `magpie-trae models` 查看模型。`~` 指当前用户主目录，Windows 上对应 `%USERPROFILE%`。
 
+如果 Trae 报 `4028`，请展开错误详情。`sync.state` 为 `synced` 只表示目录已同步。在 Trae 发消息前后各查一次 `http://127.0.0.1:3498/health`，对比 `received` 和 `lastInbound`。
+
+- `-102` 表示连接遭拒。确认 Magpie 在运行，且 Trae 使用的端口与插件一致。插件进程仍在运行时，监听意外关闭后会自动重试。若 `status` 仍报 `bridge_connection_refused`，请重启 Magpie。若报 `bridge_port_in_use`，请检查端口占用。
+- 如果 `received` 没有增加，请检查 Trae 所在环境能否访问本机桥接。远程环境的 `127.0.0.1` 指向该环境自身。
+- 如果本次请求返回 `401 local_auth_invalid`，请重新选择同步的模型。手动配置时使用 `magpie-trae setup` 输出的桥接标记。请勿将 Magpie 网关密钥填入 Trae。
+
 | 文件 | 位置 | 内容 |
 | --- | --- | --- |
 | 连接信息 | `~/.config/magpie-trae/connection.json` | Magpie 网关地址、密钥和所选模型，可能含凭据 |
 | 模型恢复日志 | `~/.config/magpie-trae/managed-models.json` | 同步日志，断开时用于撤回，可能含凭据 |
 | 同步状态 | `~/.config/magpie-trae/sync-status.json` | 状态、模型数、错误代码、`trust` 通道 |
 | 凭据缓存 | `~/.config/magpie-trae/local-credential.json` | 本机编码后的桥接令牌，绑定当前构建 |
-| 构建核验缓存 | `~/.config/magpie-trae/verified-builds.json` | 仅两个原生库的 SHA-256 和核验时间 |
+| 构建核验缓存 | `~/.config/magpie-trae/verified-builds.json` | 库布局、SHA-256 和核验时间 |
 | 更新状态 | `~/.config/magpie-trae/update-status.json` | 当前版本、最新版本、来源和检查时间 |
 
 状态目录权限为 `0700`，文件权限为 `0600`。
@@ -217,10 +231,11 @@ macOS 上还可以用 `TRAE_CN_APP_ROOT` 指向应用资源目录。
 | 错误代码 | 含义 | 处理 |
 | --- | --- | --- |
 | `trae_credential_version_unsupported` | 版本不在白名单，且不满足 `3.4.x` 通用通道（或开启了严格模式） | 升级插件，或手动接入 |
-| `trae_credential_build_unsupported` | 白名单版本的库哈希不匹配 | 确认 Trae 安装完整；必要时重装 Trae |
+| `trae_credential_build_unsupported` | 白名单版本的库布局或哈希不匹配 | 确认 Trae 安装完整，必要时重装 |
+| `trae_credential_layout_unsupported` | 缺少所需的原生库，或当前库布局尚不支持 | 确认安装完整，或手动接入 |
 | `trae_credential_key_unverified` | 账户已有 `ak`，但都无法用本机密钥解密 | 不写入任何模型。升级插件后重试 |
-| `trae_credential_empty_catalog_unverified` | 目录为空且禁止临时写入 | 先在 Trae 中创建一个自定义模型，或允许空目录 |
-| `trae_credential_profile_unknown` | 库中找不到唯一的定位标记，或两库交叉校验失败 | 确认安装完整；升级插件 |
+| `trae_credential_empty_catalog_unverified` | 目录缺少可用于核验的 `ak`，且当前构建无法临时写入 | 先在 Trae 中创建一个自定义模型 |
+| `trae_credential_profile_unknown` | 原生库缺少可识别的编码结构，或双库交叉校验失败 | 确认安装完整并升级插件 |
 | `trae_credential_self_check_failed` | 编码后无法解回原值 | 升级插件并反馈日志 |
 | `model_edited_in_trae` | 条目在 Trae 中被手动修改 | 插件保留该条目，不再覆盖 |
 | `trae_account_changed` | 登录账号与恢复日志不一致 | 插件停止使用旧账号日志；确认账号后重新同步 |
@@ -251,7 +266,7 @@ macOS 上还可以用 `TRAE_CN_APP_ROOT` 指向应用资源目录。
 | 上游凭据 | Magpie 网关密钥只存在 `connection.json`，仅在转发时使用，不写入日志或 `/health` |
 | Trae 登录 | 只读取本机已有会话，不发起登录、续期或修改 |
 | 原生库 | 只读扫描；安装包不包含 Trae 客户端文件或内置密钥 |
-| 密钥材料 | 不落盘、不打印、不提交。构建缓存只保存两个库的 SHA-256 |
+| 密钥材料 | 只在运行时读取。构建缓存记录库指纹和核验时间 |
 | 云端写入 | 只管理本插件创建或接管的模型条目，不写 Trae 的 SQLite 缓存 |
 | 更新检查 | 只访问 GitHub Releases API（带 ETag 缓存），只提示，不自动安装 |
 
@@ -265,7 +280,17 @@ npm run acceptance    # 需要本机 Magpie 与其 Bun 宿主
 npm pack --dry-run    # 检查发布内容
 ```
 
-`npm test` 覆盖凭据通道、双库扫描与哈希核验、断路器、冷启动、同步日志、撤回、桥接鉴权和更新检查。`npm run acceptance` 使用临时用户目录和本地测试服务，检查 Agent 注册、目录变化、转发和资源库恢复，不调用真实模型账户。
+`npm test` 覆盖凭据通道、单库和双库扫描、哈希核验、断路器、冷启动、同步日志、撤回、桥接鉴权和更新检查。`npm run acceptance` 使用临时用户目录和本地测试服务，检查 Agent 注册、目录变化、转发和资源库恢复，不调用真实模型账户。
+
+### 在 Windows 上核验 macOS 构建
+
+先安装插件已核验的同版 Windows 客户端。下载官方 macOS 的 arm64 和 x64 压缩包，按官方更新清单校验 SHA-512，分别解压。将两个 `.app` 路径传给下面的脚本。
+
+```sh
+node scripts/verify-macos-build.mjs "arm64/Trae CN.app" "x64/Trae CN.app"
+```
+
+脚本只读应用文件，用公开桥接标记和空 SK 验证两端的编码是否兼容，然后输出构建指纹。脚本不读账号数据。真实的菜单和对话仍需在已登录的 Mac 上验证。
 
 ### 已知问题
 

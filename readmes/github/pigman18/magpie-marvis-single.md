@@ -1,9 +1,23 @@
 # magpie-marvis-single
 
+> ⚠ **已废弃（2026-12-07），仅作技术参考。**
+>
+> 本仓库的请求形状、Beacon 出票、日志导入与续期逻辑已经全部并入多账号版
+> **[pigman18/magpie-marvis](https://github.com/pigman18/magpie-marvis)**（0.2.59）。
+> 新装请使用：
+>
+> ```bash
+> magpie plugin add pigman18/magpie-marvis
+> ```
+>
+> 本仓库不再更新、不再保证可用；保留它只是为了记录 single 的协议与设备指纹实现。
+
 magpie / OpenCode 供应商插件：把**本机已经登录的腾讯 Marvis 客户端**接入 magpie 的模型选择器，
 单账号、无需扫码、无需 API Key。
 
-## 与 magpie-marvis(0.2.58) 的区别
+## 与旧版 magpie-marvis(0.2.58) 的区别
+
+> 下表中的 single 修正**已全部并入 [magpie-marvis 0.2.59](https://github.com/pigman18/magpie-marvis)**。
 
 | | magpie-marvis 0.2.58 | 本插件 |
 |---|---|---|
@@ -19,7 +33,10 @@ magpie / OpenCode 供应商插件：把**本机已经登录的腾讯 Marvis 客�
 2. 插件会按 `MARVIS_NATIVE_DIR` → 插件 `native/` → 客户端安装目录（取最高版本）自动找
    `beacon_napi.node` / `qimei.dll` / `beacon_sdk.dll` / `beacon_wrapper.dll`。
 
-## 安装
+## 安装（已废弃，仅用于本地复现）
+
+> 新装请使用 [pigman18/magpie-marvis](https://github.com/pigman18/magpie-marvis)。
+> 下面的命令只用于复现本仓库的技术实现。
 
 ```bash
 magpie plugin add ./magpie-marvis-single
