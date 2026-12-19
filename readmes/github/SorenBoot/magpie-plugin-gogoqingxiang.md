@@ -15,7 +15,7 @@ magpie plugin login gogoqingxiang
 
 ## GitHub 仓库与发现
 
-仓库为 [SorenBoot/magpie-plugin-gogoqingxiang](https://github.com/SorenBoot/magpie-plugin-gogoqingxiang)，版本为 `0.1.4`，是独立维护的第三方插件。
+仓库为 [SorenBoot/magpie-plugin-gogoqingxiang](https://github.com/SorenBoot/magpie-plugin-gogoqingxiang)，版本为 `0.1.6`，是独立维护的第三方插件。
 
 Topics 为 `daily-checkin`、`magpie`、`magpie-plugin`、`openai-responses`、`opencode-plugin`、`gogoqingxiang`、`codex`、`claude-code`、`anthropic`。其中 `magpie-plugin` 用于 Magpie 的非官方 GitHub 插件发现，显示时间受 GitHub 索引和目录缓存刷新影响。
 
@@ -31,7 +31,7 @@ Topics 为 `daily-checkin`、`magpie`、`magpie-plugin`、`openai-responses`、`
 
 浏览器登录会打开独立 Chrome / Edge 窗口。用户在网站自行登录；插件读取同源页面的 `auth_token`、`refresh_token`、`token_expires_at`，不读取密码。每次创建空白临时 profile，完成或取消后清理本次目录。不同邮箱分别保存，重复登录同一邮箱更新账号。
 
-浏览器或网页令牌登录会读取当前账号可用的全部分组。每个分组优先复用第一个启用中的 Key；某个分组没有可用 Key 时，插件会创建名为 `Magpie · 分组名` 的专用 Key。已有 Key 不会被修改或删除。单独使用 API Key 登录时必须选择与站点分组一致的协议；不能仅根据模型名称判断协议。
+浏览器或网页令牌登录会读取当前账号可用的全部分组。每个分组优先复用第一个启用中的 Key；某个分组没有可用 Key 时，插件会创建名为 `Magpie · 分组名` 的专用 Key。已有 Key 不会被修改或删除。自动创建使用站点请求幂等键，并按服务端 `409 IDEMPOTENCY_IN_PROGRESS` 的重试提示重新读取或复用首个请求的结果。站点重放已删除 Key 的创建结果时，插件会用返回的 Key 值继续生成下一次稳定请求，恢复该分组；任何目标分组恢复失败都会明确报错，不会静默遗漏模型。单独使用 API Key 登录时必须选择与站点分组一致的协议；不能仅根据模型名称判断协议。
 
 网页登录后，也可以在该站点开发者工具控制台复制会话 JSON，粘贴至网页令牌入口：
 
@@ -49,7 +49,7 @@ copy(JSON.stringify({
 
 ## 选择分组和思考等级
 
-浏览器或网页令牌登录后，当前账号可见的全部分组都会出现在模型列表中。模型名称采用原来的 `模型原名 · 分组名` 格式；实际模型 ID 使用 `gogoqingxiang/<模型 ID>--g<分组编号>` 区分同名模型，选择后自动使用该分组的 Key，并向网站发送原始模型 ID。分组失效时需刷新列表并重新选择。旧配置中的原始模型 ID 仍匹配第一个提供它的分组。单独使用 API Key 登录时保留原始模型 ID。
+浏览器或网页令牌登录后，模型名称保持原来的 `模型原名 · 分组名 · 分组倍率×` 格式，模型 ID 保持网站原始 ID，和 0.1.3 的列表一致。多个分组返回同名模型时，列表按网站分组顺序保留第一次出现的模型，并使用该分组的 Key，后续同 ID 结果不覆盖旧版名称和模型 ID。单独使用 API Key 登录时同样保留网站的原始模型 ID。
 
 思考等级优先使用网站模型目录，并按分组上限筛选。第 34 组的 `gpt-6.3-astra` 在目录仅列出 `none` 或未列出档位时，补充已实测的 `low`、`medium`、`high`、`xhigh`、`max`。其他分组不套用这项设置。
 
@@ -68,7 +68,7 @@ Anthropic 分组使用 Messages 协议。请求注入 Claude Code User-Agent、`
 }
 ```
 
-模型来源于站点实时目录；手动刷新会重新读取网页登录账号的全部分组，并复用或补齐各分组 Key。模型上下文与输出默认配置为 128,000 / 32,768，这是客户端配置，未经本站完整窗口验证。插件不处理长会话封装、轮次限制或自动续接。
+模型来源于站点实时目录；手动刷新会重新读取网页登录账号的全部分组，并复用或补齐各分组 Key。旧版网页账号升级后需刷新一次模型列表，以补齐本次新增的分组 Key 和路由。模型上下文与输出默认配置为 128,000 / 32,768，这是客户端配置，未经本站完整窗口验证。插件不处理长会话封装、轮次限制或自动续接。
 
 普通响应和流式响应直接透传，不解析或重放模型输出。模型凭据仅注入配置网关的同源请求，不跟随重定向。
 
