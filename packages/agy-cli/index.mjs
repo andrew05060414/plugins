@@ -10262,6 +10262,26 @@ function promptSuggestionAsk(body) {
   return ask.startsWith("[SUGGESTION MODE:") && ask.includes("Reply with ONLY the suggestion")
 }
 
+// omp (oh-my-pi) asks for the user's next message after each turn: the main
+// conversation's history and session id with this template as one more user
+// message. omp leaves the exchange out of its next request, so in the main
+// session it cost that session: 43 of a day's 61 history replays followed one
+// (magpie#9849). omp shows the reply, so it is answered, but in a scope of its
+// own beside the conversation's, as an AgentSummary is. The template's own
+// tags must be all of the text: a message that quotes it is the user's.
+const COMPOSER_PREDICTION_SCOPE = "\ncomposer-prediction"
+
+function composerPredictionAsk(body) {
+  const last = body?.messages?.at(-1)
+  if (last?.role !== "user") return false
+  const text = typeof last.content === "string" ? last.content
+    : Array.isArray(last.content) ? last.content.findLast((part) => part?.type === "text")?.text : null
+  if (typeof text !== "string") return false
+  const ask = text.trim()
+  return ask.startsWith("<composer-prediction>") && ask.endsWith("</composer-prediction>") &&
+    ask.includes("Predict the user's next message in this conversation.")
+}
+
 // An agy runs under one account's sign-in (Proc.home), so a request of
 // another account never goes on in it, not even when its opening or tool
 // ids match: it would be answered with that account's credentials and
@@ -14730,7 +14750,8 @@ export const AntigravityBridgePlugin = async (input = {}, pluginOptions = {}) =>
             const layout = requestLayout(body)
             body = { ...foldSplitCalls(canonicalBody(body)), model: requestedModel }
             const sessionScope = requestSessionScope(fetchInput, init) +
-              (requestHeader(fetchInput, init, "x-magpie-subagent") && agentSummaryAsk(body) ? AGENT_SUMMARY_SCOPE : "")
+              (requestHeader(fetchInput, init, "x-magpie-subagent") && agentSummaryAsk(body) ? AGENT_SUMMARY_SCOPE : "") +
+              (composerPredictionAsk(body) ? COMPOSER_PREDICTION_SCOPE : "")
             // the client may rewrite its own earlier turns, and says so
             const historyRewrite = historyRewrites(fetchInput, init)
             // an account's conversations are its own: its agy has them

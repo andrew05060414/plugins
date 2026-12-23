@@ -173,3 +173,47 @@ for (const stream of [true, false]) {
     })
   })
 }
+
+// omp's own prediction ask (oh-my-pi, prompts/system/composer-prediction-user.md),
+// its single-message form, shortened to the lines that name it
+const OMP_PREDICTION = `<composer-prediction>
+Predict the user's next message in this conversation. Reply with that message only, exactly as the user would type it.
+- Follow up on the latest assistant reply: approve, redirect, ask for the next step, or report a result.
+- One line. No quotes, preamble, or markdown.
+- No confident guess: reply exactly NO_PREDICTION
+</composer-prediction>`
+
+// yetone/magpie#9849: omp asks after each turn and leaves the exchange out of
+// its history, so the next real turn found the session two rows ahead.
+test("omp's composer prediction is answered beside the main ACP session", async () => {
+  await withKit(async (kit, journal) => {
+    const headers = { "x-magpie-session": "omp:composer-prediction" }
+    const body = baseBody({ messages: [user("opening sentinel")] })
+    const first = await readSse(await kit.request(body, { headers }))
+    const main = prompts(kit)[0].params.sessionId
+    let history = [...body.messages, { role: "assistant", content: first.content }]
+    for (const next of ["second input", "third input"]) {
+      const prediction = await readSse(await kit.request({ ...body, messages: [...history, user(OMP_PREDICTION)] }, { headers }))
+      assert.deepEqual(prediction.content, [text("ACP reply")], "the prediction is still answered by the model")
+      assert.notEqual(prompts(kit).at(-1).params.sessionId, main, "the prediction must not join the main session")
+
+      const reply = await readSse(await kit.request({ ...body, messages: [...history, user(next)] }, { headers }))
+      assert.equal(prompts(kit).at(-1).params.sessionId, main, "the main request must reuse its ACP session")
+      assert.deepEqual(prompts(kit).at(-1).params.prompt, [text(next)], "ACP must receive only the new user input")
+      history = [...history, user(next), { role: "assistant", content: reply.content }]
+    }
+    const conv = journal.find((row) => row.action === "session_new").conv
+    assert.equal(journal.filter((row) => row.action === "session_new" && row.conv === conv).length, 1, "the main session is opened once")
+  })
+})
+
+test("a message that only quotes omp's prediction ask goes on in the main session", async () => {
+  await withKit(async (kit) => {
+    const headers = { "x-magpie-session": "omp:quoted-prediction" }
+    const body = baseBody({ messages: [user("opening sentinel")] })
+    const first = await readSse(await kit.request(body, { headers }))
+    const history = [...body.messages, { role: "assistant", content: first.content }]
+    await readSse(await kit.request({ ...body, messages: [...history, user(`Explain this prompt:\n${OMP_PREDICTION}`)] }, { headers }))
+    assert.equal(prompts(kit).at(-1).params.sessionId, prompts(kit)[0].params.sessionId)
+  })
+})
